@@ -14,6 +14,7 @@ from xilon.batch_repair import propose as batch_propose, apply as batch_apply
 from xilon.compliance import classify_notice
 from xilon.pipeline import launch, inspect
 from xilon.monitor import tick
+from xilon.outbox import enqueue as notify, flush
 from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, validate_upload
 
 def route(command, store):
@@ -112,7 +113,8 @@ def main():
     while True:
         try:
             for event in tick(store):
-                telegram("sendMessage", chat_id=owner, text=json.dumps(event, ensure_ascii=False)[:3900])
+                notify(store, "ci:"+event["pipeline"]+":"+event["state"], {"chat_id":owner,"text":json.dumps(event, ensure_ascii=False)[:3900]})
+            flush(store, lambda **payload: telegram("sendMessage", **payload))
             updates = telegram("getUpdates", offset=offset, timeout=20, allowed_updates=["message"])
             for update in updates:
                 msg = update.get("message", {})
@@ -127,7 +129,7 @@ def main():
                 except Exception as exc:
                     result = {"error": type(exc).__name__}
                     store.finish(job["id"], result, failed=True)
-                telegram("sendMessage", chat_id=owner, text=("Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900])
+                notify(store, "job:"+job["id"], {"chat_id":owner,"text":("Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
         except Exception as exc:
             print(type(exc).__name__, flush=True)
             time.sleep(5)
