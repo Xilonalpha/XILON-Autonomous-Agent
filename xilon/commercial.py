@@ -67,6 +67,13 @@ def observe(platform,identifier):
         data=build("youtube","v3",credentials=creds,cache_discovery=False).videos().list(part="statistics",id=identifier).execute(num_retries=0)
         item=next(x for x in data["items"] if x["id"]==identifier)
         return {k:int(v) for k,v in item["statistics"].items() if k in ("viewCount","likeCount","commentCount") and isinstance(v,str) and v.isdigit()}
+    if platform=="linkedin":
+        from urllib.parse import quote
+        version=os.environ["XILON_LINKEDIN_VERSION"]
+        if not re.fullmatch(r"\d{6}",version) or not re.fullmatch(r"urn:li:(share|ugcPost):\d+",identifier):
+            raise ValueError("ID invalid")
+        data=fetch("https://api.linkedin.com/rest/socialActions/"+quote(identifier,safe=""),headers={"Authorization":"Bearer "+os.environ["XILON_LINKEDIN_TOKEN"],"LinkedIn-Version":version,"X-Restli-Protocol-Version":"2.0.0"})
+        return counts({"likes":data.get("likesSummary",{}).get("totalLikes"),"comments":data.get("commentsSummary",{}).get("totalFirstLevelComments")},("likes","comments"))
     raise ValueError("Analytics indisponibil pentru platformă")
 
 def collect(store,key):
