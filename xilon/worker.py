@@ -170,6 +170,11 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    from xilon.natural import resolve_command
+    natural=resolve_command(command)
+    if natural:
+        return route(natural,store)
+
     if command.startswith("/publish-confirm-draft "):
         from xilon.play_reconcile import confirm_draft
         return confirm_draft(store,command.split(maxsplit=1)[1].strip())
