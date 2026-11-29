@@ -26,14 +26,15 @@ def start(store,incident,package,workflow,artifact_name,project):
     if not artifact_name or len(artifact_name)>200:
         raise ValueError("Nume artefact invalid")
     init(store)
-    existing=store.db.execute("SELECT id,payload,state FROM remediation_flows WHERE state IN ('queued','waiting_ci','artifact_ready','launching','downloading','validating','reconciliation_required')").fetchall()
-    for row in existing:
-        old=json.loads(row["payload"])
-        if old["package"]==package:
-            raise ValueError("Există deja un flux activ sau nereconciliat pentru aplicație: "+row["id"])
     key=uuid.uuid4().hex
     payload={"created":time.time(),"incident":incident,"package":package,"workflow":workflow,"artifact_name":artifact_name,"repository":repo}
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        existing=store.db.execute("SELECT id,payload,state FROM remediation_flows WHERE state IN ('queued','waiting_ci','artifact_ready','launching','downloading','validating','reconciliation_required')").fetchall()
+        for row in existing:
+            old=json.loads(row["payload"])
+            if old["package"]==package:
+                raise ValueError("Există deja un flux activ sau nereconciliat pentru aplicație: "+row["id"])
         store.db.execute("INSERT INTO remediation_flows VALUES(?,?,'queued',?)",(key,json.dumps(payload),time.time()))
     return {"id":key,"state":"queued","publication_authorized":False}
 
