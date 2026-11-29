@@ -1,5 +1,10 @@
 # XILON Autonomous Agent
 
-Baza originală CrewAI + Gemini este păstrată. Workflow-ul original se află în legacy/ și nu este activat până la validarea publicării.
+Baza originală CrewAI este păstrată în agent_xilon.py. Workflow-ul legacy nu publică automat.
 
-Nu introduce chei API în repository. Folosește GitHub Secrets. Integrările Gmail, Play Console și GitHub autonome sunt obiective viitoare, nu funcții validate.
+## Core v0.2
+SQLite, coadă de sarcini, deduplicare Telegram, recuperare explicită, clasificare Gemini și conectoare read-only Gmail/GitHub.
+Rulează pe un host persistent, un singur worker: pip install -r requirements-core.txt; python -m xilon.worker.
+Configurează prin variabile de mediu GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (ID privat al proprietarului), XILON_GITHUB_TOKEN, XILON_REPOSITORIES (listă separată prin virgule), XILON_GMAIL_CREDENTIALS (JSON OAuth autorizat read-only). XILON_DB trebuie să indice un volum persistent.
+Nu publica tokenuri. Nu rula workerul simultan cu alt consumator Telegram.
+Gmail returnează notificări candidate, nu confirmă autenticitatea sau starea actuală Play Console. GitHub returnează ultimele execuții CI. Nu există încă modificări autonome, publicare sau remedieri. Rezultatele lungi Telegram sunt trunchiate; starea completă rămâne în SQLite. Livrarea Telegram nu este garantată după o întrerupere.
