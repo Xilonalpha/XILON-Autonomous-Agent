@@ -5,6 +5,7 @@ import shutil
 from xilon.ai import provider_status
 
 SERVICES={
+    "reddit":("XILON_REDDIT_TOKEN","XILON_REDDIT_SUBREDDIT"),
     "instagram":("XILON_INSTAGRAM_ACCOUNT","XILON_INSTAGRAM_TOKEN","XILON_META_API_VERSION","XILON_MEDIA_PUBLIC_ORIGIN"),
     "youtube":("XILON_YOUTUBE_CREDENTIALS",),
     "tiktok":("XILON_TIKTOK_TOKEN",),
@@ -33,7 +34,8 @@ def dashboard(store):
     for table in ("jobs","pipelines","publication_plans","campaigns","social_schedule","retry_control","remediation_flows","media_uploads"):
         if table in tables:
             counts[table]={r[0]:r[1] for r in store.db.execute("SELECT state,count(*) FROM "+table+" GROUP BY state")}
-    return {"configuration":readiness(),"counts":counts,"incident_count":store.db.execute("SELECT count(*) FROM play_incidents").fetchone()[0] if "play_incidents" in tables else 0}
+    from xilon.supervisor import health
+    return {"engine_health":health(store),"configuration":readiness(),"counts":counts,"incident_count":store.db.execute("SELECT count(*) FROM play_incidents").fetchone()[0] if "play_incidents" in tables else 0}
 
 def triage(store):
     from xilon.account_guard import records,remediation_plan

@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/engine-health":
+        from xilon.supervisor import health
+        return health(store)
+
     if command.startswith("/campaign-insights "):
         from xilon.campaign_insights import analyze
         return analyze(store,command.split(maxsplit=1)[1].strip())
@@ -586,25 +590,36 @@ def main():
     offset = 0
     while True:
         try:
-            monitor_play(store, owner)
-            if os.getenv("XILON_RELEASE_MONITOR")=="1":
+            from xilon.supervisor import run
+            run(store,"play",lambda: monitor_play(store,owner))
+            def release_cycle():
                 from xilon.review_monitor import tick as release_tick
                 from xilon.store_manager import fingerprint
                 for event in release_tick(store):
                     queue_result(store,owner,"release:"+event["id"]+":"+fingerprint(event),event)
-            for event in tick(store):
-                queue_result(store, owner, "ci:"+event["pipeline"]+":"+event["state"], event)
-            from xilon.retry_controller import tick_retries
-            for event in tick_retries(store):
-                queue_result(store, owner, "retry:"+event["pipeline"]+":"+str(event.get("attempt",event["state"])), event)
-            if os.getenv("XILON_SOCIAL_SCHEDULER")=="1":
+            def ci_cycle():
+                for event in tick(store):
+                    queue_result(store,owner,"ci:"+event["pipeline"]+":"+event["state"],event)
+            def retry_cycle():
+                from xilon.retry_controller import tick_retries
+                for event in tick_retries(store):
+                    queue_result(store,owner,"retry:"+event["pipeline"]+":"+str(event.get("attempt",event["state"])),event)
+            def social_cycle():
                 from xilon.scheduler import tick as social_tick
                 for event in social_tick(store):
                     queue_result(store,owner,"social:"+event["id"],event)
-            from xilon.remediation_flow import tick as flow_tick
-            for event in flow_tick(store,policy_sources):
-                queue_result(store,owner,"flow:"+event["id"]+":"+event["state"],event)
-            flush(store, lambda **payload: telegram("sendMessage", **payload))
+            def flow_cycle():
+                from xilon.remediation_flow import tick as flow_tick
+                for event in flow_tick(store,policy_sources):
+                    queue_result(store,owner,"flow:"+event["id"]+":"+event["state"],event)
+            if os.getenv("XILON_RELEASE_MONITOR")=="1":
+                run(store,"release",release_cycle)
+            run(store,"ci",ci_cycle)
+            run(store,"retry",retry_cycle)
+            if os.getenv("XILON_SOCIAL_SCHEDULER")=="1":
+                run(store,"social",social_cycle)
+            run(store,"remediation",flow_cycle)
+            run(store,"outbox",lambda: flush(store,lambda **payload: telegram("sendMessage",**payload)))
             updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:
                 msg = update.get("message", {})
@@ -620,7 +635,7 @@ def main():
                         remember(store, job["command"], result)
                 except AIUnavailable:
                     # Only replay commands whose AI stage precedes external writes.
-                    if job["command"].startswith(("/repair-next ", "/pipeline-start ", "/apply ", "/batch-apply ", "/build ", "/listing-submit ", "/listing-validate ")):
+                    if not job["command"].startswith(("/batch-repair ", "/diagnose-repair ", "/play-repair ")) and job["command"].startswith("/"):
                         result = {"message":"AI indisponibil; verifică starea înainte de reluare."}
                         store.finish(job["id"], result, failed=True)
                     else:
