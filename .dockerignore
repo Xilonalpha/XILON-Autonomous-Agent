@@ -1,0 +1,5 @@
+*
+!requirements-core.txt
+!xilon/
+!xilon/**
+xilon/**/__pycache__/
