@@ -20,6 +20,23 @@ from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, vali
 from xilon.context import projects, history, remember, clear, resolve
 
 def route(command, store):
+    if command.startswith('/failures '):
+        repo = resolve(command.split(maxsplit=1)[1].strip())
+        if not repo:
+            return {"message": "Proiect neautorizat. Verifică /projects."}
+        return github_failed_jobs(repo)
+    import re
+    import unicodedata
+    normalized = ''.join(c for c in unicodedata.normalize('NFKD', command.casefold()) if not unicodedata.combining(c))
+    if re.match(r'^(verifica|analizeaza|arata|listeaza|citeste|identifica)\b', normalized) and not re.search(r'\b(nu|fara|daca|sau)\b', normalized):
+        matches = [p for p in projects() if re.search(r'(?<![\w-])' + re.escape(p.split('/')[-1].casefold()) + r'(?![\w-])', normalized)]
+        if not matches and re.search(r'\bjarvis\b', normalized):
+            matches = [p for p in projects() if p.split('/')[-1].casefold().endswith('-jarvis')]
+        if len(matches) == 1:
+            if re.search(r'\b(eror\w*|esuat\w*|failure\w*)\b', normalized):
+                return github_failed_jobs(matches[0])
+            if re.search(r'\b(compilar\w*|build\w*|actions|workflow\w*)\b', normalized):
+                return github_status(matches[0])
     if command.strip() == '/projects':
         return {'message': 'Proiecte autorizate:\n' + ('\n'.join(projects()) or 'Niciun proiect configurat.')}
     if command.strip() == '/forget':
