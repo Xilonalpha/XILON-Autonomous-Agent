@@ -1,0 +1,1 @@
+Publication plans expire after 24 hours. Freshness is checked both before artifact verification and inside the transaction reserving execution. Expired local plans can be explicitly cancelled using /publish-cancel ID before restarting a linked handoff. Uncertain remote submissions must be reconciled, not cancelled or replayed. No remote operation is performed by the expiry test.

@@ -48,6 +48,10 @@ def prepare(store,package,filename,track):
         store.db.execute("INSERT INTO publication_plans VALUES(?,?,'prepared')",(key,json.dumps(payload)))
     return {"id":key,**payload,"state":"prepared","published":False}
 
+def require_fresh(payload):
+    if time.time()-payload["created"]>86400:
+        raise ValueError("Plan expirat")
+
 def execute(store,key,submit=False):
     from googleapiclient.http import MediaFileUpload
     init(store)
@@ -56,8 +60,7 @@ def execute(store,key,submit=False):
         raise ValueError("Plan absent sau stare invalidă")
     p=json.loads(row[0])
     track_allowed(p["package"],p["track"])
-    if time.time()-p["created"]>86400:
-        raise ValueError("Plan expirat")
+    require_fresh(p)
     evidence=check(store,p["package"],p["filename"])
     signature=verify(p["package"],p["filename"])
     path,sha=inspect_bundle(p["filename"])
@@ -65,6 +68,7 @@ def execute(store,key,submit=False):
         raise ValueError("Artefact sau certificat modificat")
     with store.db:
         store.db.execute("BEGIN IMMEDIATE")
+        require_fresh(p)
         ensure_available(store,p["package"],sha,exclude=key)
         if store.db.execute("UPDATE publication_plans SET state='executing' WHERE id=? AND state=?",(key,row[1])).rowcount!=1:
             raise ValueError("Plan ocupat")
