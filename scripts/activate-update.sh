@@ -38,6 +38,7 @@ next="$candidate_env"
 python3 -m venv "$next"
 "$next/bin/python" -m pip install -r "$stage/source/requirements-core.txt"
 (cd "$stage/source"; "$next/bin/python" -m compileall -q xilon tests; env -i PATH=/usr/bin:/bin HOME="$stage/test-home" TMPDIR="$stage/test-tmp" XILON_DB="$stage/test-home/test.sqlite" XILON_BACKUP_DIR="$stage/test-home/backups" XILON_ARTIFACT_DIR="$stage/test-home/artifacts" XILON_MEDIA_DIR="$stage/test-home/media" "$next/bin/python" -m unittest discover -s tests -v)
+(cd "$stage/source"; "$next/bin/python" -m xilon.deployment_gate)
 previous="$root/.venv-previous-$(date +%s)"
 [[ ! -e "$previous" ]]
 [[ "$(git rev-parse HEAD)" == "$old" ]]
