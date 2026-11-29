@@ -10,9 +10,17 @@ from xilon.repair import propose_repair
 from xilon.apply import apply_draft, pull_status
 from xilon.ci import dispatch, runs
 from xilon.selfrepair import start, next_attempt
+from xilon.batch_repair import propose as batch_propose, apply as batch_apply
 from xilon.compliance import classify_notice
 
 def route(command, store):
+    if command.startswith('/batch-apply '):
+        return batch_apply(store, command.split(maxsplit=1)[1].strip())
+    if command.startswith('/batch-repair '):
+        parts = command.split(maxsplit=3)
+        if len(parts) != 4:
+            raise ValueError('Utilizare: /batch-repair owner/repo path1,path2 descriere')
+        return batch_propose(parts[1], parts[2].split(','), parts[3])
     if command.startswith('/repair-start '):
         parts = command.split()
         if len(parts) != 3:
