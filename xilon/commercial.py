@@ -50,12 +50,37 @@ def observe(platform,identifier):
         if type(item.get("score")) is int:
             result["score"]=item["score"]
         return result
+    if platform=="instagram":
+        version=os.environ["XILON_META_API_VERSION"]
+        if not re.fullmatch(r"v\d+\.\d+",version) or not identifier.isdigit():
+            raise ValueError("ID invalid")
+        data=fetch(f"https://graph.facebook.com/{version}/{identifier}",headers={"Authorization":"Bearer "+os.environ["XILON_INSTAGRAM_TOKEN"]},params={"fields":"id,like_count,comments_count"})
+        if data.get("id")!=identifier:
+            raise ValueError("ID diferit")
+        return counts(data,("like_count","comments_count"))
+    if platform=="youtube":
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}",identifier):
+            raise ValueError("ID invalid")
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+        creds=Credentials.from_authorized_user_info(json.loads(os.environ["XILON_YOUTUBE_ANALYTICS_CREDENTIALS"]),scopes=["https://www.googleapis.com/auth/youtube.readonly"])
+        data=build("youtube","v3",credentials=creds,cache_discovery=False).videos().list(part="statistics",id=identifier).execute(num_retries=0)
+        item=next(x for x in data["items"] if x["id"]==identifier)
+        return {k:int(v) for k,v in item["statistics"].items() if k in ("viewCount","likeCount","commentCount") and isinstance(v,str) and v.isdigit()}
     raise ValueError("Analytics indisponibil pentru platformă")
 
 def collect(store,key):
     init(store)
     results=[]
-    for post in status(store,key)["posts"]:
+    posts=status(store,key)["posts"]
+    from xilon.media_publish import init as media_init
+    media_init(store)
+    for row in store.db.execute("SELECT platform,state,payload FROM media_uploads WHERE campaign=?",(key,)):
+        payload=json.loads(row["payload"])
+        identifier=payload.get("published_id") if row["platform"]=="instagram" and row["state"]=="published" else payload.get("remote_id") if row["platform"]=="youtube" and row["state"]=="private_uploaded" else None
+        if identifier:
+            posts.append({"platform":row["platform"],"state":"published","result":json.dumps({"remote_id":identifier}),"visibility":"private" if row["platform"]=="youtube" else "public"})
+    for post in posts:
         if post["state"]!="published":
             continue
         platform=post["platform"]
@@ -63,7 +88,7 @@ def collect(store,key):
             identifier=json.loads(post["result"])["remote_id"]
             metrics=observe(platform,identifier)
             timestamp=time.time()
-            item={"platform":platform,"remote_id":identifier,"observed":timestamp,"metrics":metrics,"source":"authorized_platform_api"}
+            item={"platform":platform,"remote_id":identifier,"observed":timestamp,"metrics":metrics,"source":"authorized_platform_api","visibility":post.get("visibility","public")}
             with store.db:
                 store.db.execute("INSERT INTO commercial_observations VALUES(?,?,?,?,?)",(key,platform,identifier,timestamp,json.dumps(item)))
             results.append(item)
