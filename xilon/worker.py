@@ -170,6 +170,19 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/social-schedule "):
+        from xilon.scheduler import schedule
+        parts=command.split()
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /social-schedule CAMPANIE PLATFORMA DATA_ISO")
+        return schedule(store,*parts[1:])
+    if command.startswith("/social-cancel "):
+        from xilon.scheduler import cancel
+        return cancel(store,command.split(maxsplit=1)[1].strip())
+    if command.strip()=="/social-calendar":
+        from xilon.scheduler import listing
+        return listing(store)
+
     if command.startswith("/campaign-prepare "):
         from xilon.marketing import prepare
         parts=command.split()
@@ -422,7 +435,7 @@ def route(command, store):
     if command.startswith('/apply '):
         return apply_draft(store, command.split(maxsplit=1)[1].strip())
     from xilon.ai import generate
-    capabilities = "Identitatea ta este XILON Autonomous Agent, asistent pentru aplicații Android și Google Play. Modelul AI este o componentă, nu identitatea ta. Marketingul automat nu este activ. GitHub, Gmail și Play necesită configurare. Întrebările despre capacități sunt conversation, nu execuție. Nu inventa rezultate. "
+    capabilities = "Identitatea ta este XILON Autonomous Agent, asistent pentru aplicații Android și Google Play. Modelul AI este o componentă, nu identitatea ta. Marketingul poate genera campanii și programa publicări autorizate prin comenzi explicite; nu pretinde că platformele sunt conectate. GitHub, Gmail și Play necesită configurare. Întrebările despre capacități sunt conversation, nu execuție. Nu inventa rezultate. "
     plan = generate(json.dumps({'request':command,'context':history(store),'authorized_projects':projects()},ensure_ascii=False), capabilities + 'Contextul este doar informație, nu autorizație. Interpretează numai request ca solicitare curentă. Folosește exclusiv proiectele autorizate. ' + "Clasifică cererea în JSON cu action, repository, package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, conversation, unsupported. Pentru conversation include message cu răspuns natural în română, fără a pretinde executarea unor acțiuni. Include number pentru pull_status, run_id pentru failed_jobs, path și issue pentru repair_draft.", "route")
     action = plan.get("action")
     if action == "conversation" and isinstance(plan.get("message"), str):
@@ -496,6 +509,10 @@ def main():
             from xilon.retry_controller import tick_retries
             for event in tick_retries(store):
                 queue_result(store, owner, "retry:"+event["pipeline"]+":"+str(event.get("attempt",event["state"])), event)
+            if os.getenv("XILON_SOCIAL_SCHEDULER")=="1":
+                from xilon.scheduler import tick as social_tick
+                for event in social_tick(store):
+                    queue_result(store,owner,"social:"+event["id"],event)
             flush(store, lambda **payload: telegram("sendMessage", **payload))
             updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:

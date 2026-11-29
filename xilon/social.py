@@ -24,6 +24,18 @@ def send(platform,body):
         from requests_oauthlib import OAuth1
         auth=OAuth1(os.environ["X_API_KEY"],os.environ["X_API_SECRET"],os.environ["X_ACCESS_TOKEN"],os.environ["X_ACCESS_SECRET"])
         response=requests.post("https://api.x.com/2/tweets",auth=auth,json={"text":body},timeout=30,allow_redirects=False)
+    elif platform=="linkedin":
+        import re
+        author=os.environ["XILON_LINKEDIN_AUTHOR"]
+        version=os.environ["XILON_LINKEDIN_VERSION"]
+        if not re.fullmatch(r"urn:li:(person|organization):[A-Za-z0-9_-]+",author) or not re.fullmatch(r"\d{6}",version):
+            raise ValueError("Configurație LinkedIn invalidă")
+        response=requests.post("https://api.linkedin.com/rest/posts",headers={"Authorization":"Bearer "+os.environ["XILON_LINKEDIN_TOKEN"],"LinkedIn-Version":version,"X-Restli-Protocol-Version":"2.0.0"},json={"author":author,"commentary":body,"visibility":"PUBLIC","distribution":{"feedDistribution":"MAIN_FEED","targetEntities":[],"thirdPartyDistributionChannels":[]},"lifecycleState":"PUBLISHED","isReshareDisabledByAuthor":False},timeout=30,allow_redirects=False)
+        response.raise_for_status()
+        identifier=response.headers.get("x-restli-id")
+        if not identifier or not 200<=response.status_code<300:
+            raise RuntimeError("Confirmare LinkedIn absentă")
+        return {"remote_id":identifier}
     else:
         raise ValueError("Publicare directă indisponibilă")
     response.raise_for_status()
@@ -36,7 +48,7 @@ def send(platform,body):
     return {"remote_id":str(identifier)}
 
 def publish(store,key,platform):
-    if platform not in ("facebook","x") or platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(","):
+    if platform not in ("facebook","x","linkedin") or platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(","):
         raise ValueError("Platformă neactivată")
     if platform not in os.getenv("XILON_SOCIAL_NO_COST_CONFIRMED","").split(","):
         raise ValueError("Costurile API nu sunt confirmate de titular")
