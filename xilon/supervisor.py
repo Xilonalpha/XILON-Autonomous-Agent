@@ -24,4 +24,11 @@ def run(store,name,callback):
 
 def health(store):
     init(store)
-    return {"engines":[dict(r) for r in store.db.execute("SELECT * FROM engine_health ORDER BY name")],"external_connectivity_verified":False}
+    now=time.time()
+    engines=[]
+    for row in store.db.execute("SELECT * FROM engine_health ORDER BY name"):
+        item=dict(row)
+        item["retry_in_seconds"]=max(0,int(item["due"]-now+0.999999))
+        item["state"]="backoff" if item["due"]>now else ("retry_due" if item["failures"] else "last_cycle_ok")
+        engines.append(item)
+    return {"engines":engines,"external_connectivity_verified":False}
