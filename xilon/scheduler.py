@@ -21,7 +21,7 @@ def parse_due(value):
 def schedule(store,key,platform,when):
     import os
     campaign=get(store,key)
-    if campaign["state"]!="approved" or platform not in campaign["posts"] or platform not in ("x","facebook","linkedin"):
+    if campaign["state"]!="approved" or platform not in campaign["posts"] or platform not in ("x","facebook","linkedin","reddit"):
         raise ValueError("Campanie sau platformă neautorizată")
     if platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(",") or platform not in os.getenv("XILON_SOCIAL_NO_COST_CONFIRMED","").split(","):
         raise ValueError("Platformă neactivată pentru cost zero")

@@ -170,6 +170,13 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/campaign-image "):
+        from xilon.media import render
+        return render(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith("/campaign-metrics "):
+        from xilon.metrics import summary
+        return summary(store,command.split(maxsplit=1)[1].strip())
+
     if command.strip()=="/reconciliation":
         from xilon.recovery import report
         return report(store)

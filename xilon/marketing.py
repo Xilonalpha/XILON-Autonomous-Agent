@@ -5,7 +5,7 @@ from xilon.release import inspect_listings
 from xilon.ai import generate
 from xilon.play import package_allowed
 
-LIMITS={"x":280,"facebook":2000,"linkedin":2500,"reddit":3000,"tiktok":1500,"instagram":2000}
+LIMITS={"x":280,"facebook":2000,"linkedin":2500,"reddit":3000,"tiktok":1500,"instagram":2000,"youtube":4000}
 
 def init(store):
     store.db.execute("""CREATE TABLE IF NOT EXISTS campaigns (

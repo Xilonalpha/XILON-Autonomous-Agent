@@ -24,6 +24,19 @@ def send(platform,body):
         from requests_oauthlib import OAuth1
         auth=OAuth1(os.environ["X_API_KEY"],os.environ["X_API_SECRET"],os.environ["X_ACCESS_TOKEN"],os.environ["X_ACCESS_SECRET"])
         response=requests.post("https://api.x.com/2/tweets",auth=auth,json={"text":body},timeout=30,allow_redirects=False)
+    elif platform=="reddit":
+        import re
+        community=os.environ["XILON_REDDIT_SUBREDDIT"]
+        if not re.fullmatch(r"[A-Za-z0-9_]{2,21}",community):
+            raise ValueError("Comunitate invalidă")
+        response=requests.post("https://oauth.reddit.com/api/submit",headers={"Authorization":"Bearer "+os.environ["XILON_REDDIT_TOKEN"],"User-Agent":os.environ["XILON_REDDIT_USER_AGENT"]},data={"api_type":"json","sr":community,"kind":"self","title":"App update","text":body,"sendreplies":"true"},timeout=30,allow_redirects=False)
+        response.raise_for_status()
+        if not 200<=response.status_code<300:
+            raise RuntimeError("Răspuns Reddit neașteptat")
+        data=response.json()["json"]
+        if data.get("errors") or not data.get("data",{}).get("name"):
+            raise RuntimeError("Reddit nu a confirmat postarea")
+        return {"remote_id":data["data"]["name"]}
     elif platform=="linkedin":
         import re
         author=os.environ["XILON_LINKEDIN_AUTHOR"]
@@ -48,7 +61,7 @@ def send(platform,body):
     return {"remote_id":str(identifier)}
 
 def publish(store,key,platform):
-    if platform not in ("facebook","x","linkedin") or platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(","):
+    if platform not in ("facebook","x","linkedin","reddit") or platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(","):
         raise ValueError("Platformă neactivată")
     if platform not in os.getenv("XILON_SOCIAL_NO_COST_CONFIRMED","").split(","):
         raise ValueError("Costurile API nu sunt confirmate de titular")
