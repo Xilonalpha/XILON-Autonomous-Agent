@@ -13,8 +13,21 @@ from xilon.selfrepair import start, next_attempt
 from xilon.batch_repair import propose as batch_propose, apply as batch_apply
 from xilon.compliance import classify_notice
 from xilon.pipeline import launch, inspect
+from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, validate_upload
 
 def route(command, store):
+    if command.startswith('/play-tracks '):
+        return inspect_tracks(command.split(maxsplit=1)[1].strip())
+    if command.startswith('/play-listings '):
+        return inspect_listings(command.split(maxsplit=1)[1].strip())
+    if command.startswith('/aab-check '):
+        path, sha = inspect_bundle(command.split(maxsplit=1)[1].strip())
+        return {'filename':path.name,'sha256':sha,'size':path.stat().st_size}
+    if command.startswith('/aab-validate '):
+        parts = command.split()
+        if len(parts)!=4:
+            raise ValueError('Utilizare: /aab-validate package filename sha256')
+        return validate_upload(*parts[1:])
     if command.startswith('/pipeline-start '):
         parts = command.split()
         if len(parts) != 3:
