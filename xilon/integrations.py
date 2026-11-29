@@ -8,7 +8,7 @@ def github_status(repository):
         raise ValueError("Repository neautorizat")
     response = requests.get("https://api.github.com/repos/" + repository + "/actions/runs", headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"}, params={"per_page": 5}, timeout=20)
     response.raise_for_status()
-    return [{k: r.get(k) for k in ("name","status","conclusion","html_url")} for r in response.json()["workflow_runs"]]
+    return [{k: r.get(k) for k in ("id","name","status","conclusion","html_url","head_sha","head_branch")} for r in response.json()["workflow_runs"]]
 
 def gmail_incidents():
     from google.oauth2.credentials import Credentials
@@ -41,4 +41,29 @@ def github_inventory(repository):
 
 def github_failed_jobs(repository):
     runs = github_status(repository)
-    return {"failed_runs": [r for r in runs if r.get("conclusion") == "failure"], "scope": "latest five runs"}
+    from xilon.developer import Developer
+    from xilon.ci_logs import failed_log
+    dev = Developer(repository)
+    failures = [r for r in runs if r.get("conclusion") == "failure"]
+    remaining = 3
+    for run in failures:
+        run["diagnostics"] = []
+        try:
+            data = dev.call("GET", f"/actions/runs/{run['id']}/jobs", params={"per_page":100})
+            jobs = [j for j in data["jobs"] if j.get("conclusion") == "failure"]
+            run["failed_job_count"] = len(jobs)
+            run["jobs_truncated"] = data.get("total_count",0)>100
+            for job in jobs:
+                if remaining <= 0:
+                    break
+                remaining -= 1
+                entry = {"job_id":job["id"], "name":job["name"], "failed_steps":[s["name"] for s in job.get("steps",[]) if s.get("conclusion")=="failure"]}
+                try:
+                    entry["log"] = failed_log(repository, job["id"])
+                except Exception as exc:
+                    entry["log_error"] = type(exc).__name__
+                run["diagnostics"].append(entry)
+            run["diagnostics_partial"] = len(run["diagnostics"]) < len(jobs) or run["jobs_truncated"]
+        except Exception as exc:
+            run["diagnostics_error"] = type(exc).__name__
+    return {"repository":repository,"failed_runs":failures,"scope":"latest five runs; at most three failed job logs","diagnosis_verified":False}
