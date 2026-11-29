@@ -17,5 +17,11 @@ class LiveDatabaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(123,str(b))
             with patch("pathlib.Path.read_bytes",return_value=b"OTHER=value\0"):
-                with self.assertRaises(ValueError):
-                    verify(123,str(a))
+                with patch("pathlib.Path.samefile",return_value=False):
+                    with self.assertRaises(ValueError):
+                        verify(123,str(a))
+
+    def test_legacy_default_database(self):
+        with patch("pathlib.Path.read_bytes",return_value=b"OTHER=value\\0"), patch("pathlib.Path.samefile",return_value=True) as same:
+            verify(123,"/private/xilon.sqlite")
+            same.assert_called_once_with(Path("/private/xilon.sqlite"))
