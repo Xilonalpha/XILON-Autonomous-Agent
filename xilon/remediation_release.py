@@ -11,5 +11,14 @@ def prepare_release(store,key,track):
     evidence=check(store,flow["package"],filename)
     if evidence["pipeline"]!=flow["pipeline"]:
         raise ValueError("Proveniență diferită")
+    validation=flow.get("validation",{})
+    sha=flow["artifact"].get("sha256")
+    if (not sha or evidence.get("sha256")!=sha
+        or validation.get("sha256")!=sha
+        or validation.get("pipeline")!=flow["pipeline"]
+        or validation.get("signature_verified") is not True
+        or validation.get("state")!="temporary_edit_validated"
+        or not validation.get("version_code")):
+        raise ValueError("Dovezi de validare incompatibile")
     plan=prepare(store,flow["package"],filename,track)
     return {"remediation":key,"publication_plan":plan,"publication_authorized":False,"policy_approval_verified":False}

@@ -1,0 +1,1 @@
+A remediation handoff requires matching pipeline and artifact SHA-256 across the stored download, current provenance check and prior temporary Play validation. Signature verification must be explicitly true and version code present. Older incomplete records are rejected and require fresh validation. This does not authorize publication or prove policy approval.
