@@ -26,12 +26,13 @@ def readiness():
         result[service]={"configured":not missing,"missing":missing,"connection_verified":False}
     result["media"]={"configured":bool(os.getenv("XILON_MEDIA_DIR")),"missing_tools":[t for t in ("ffmpeg","ffprobe") if not shutil.which(t)],"connection_verified":False}
     result["release"]["missing_tools"]=[t for t in ("jarsigner","keytool") if not shutil.which(t)]
-    return {"services":result,"ai":provider_status(),"production_release_enabled":False,"production_draft_packages_configured":bool(os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES"))}
+    from xilon.security_audit import audit
+    return {"security":audit(),"services":result,"ai":provider_status(),"production_release_enabled":False,"production_draft_packages_configured":bool(os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES"))}
 
 def dashboard(store):
     tables={r[0] for r in store.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     counts={}
-    for table in ("jobs","pipelines","publication_plans","campaigns","social_schedule","retry_control","remediation_flows","media_uploads"):
+    for table in ("jobs","pipelines","publication_plans","campaigns","social_schedule","retry_control","remediation_flows","media_uploads","release_handoffs","lifecycle_campaigns"):
         if table in tables:
             counts[table]={r[0]:r[1] for r in store.db.execute("SELECT state,count(*) FROM "+table+" GROUP BY state")}
     from xilon.supervisor import health

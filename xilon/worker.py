@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/security-audit":
+        from xilon.security_audit import audit
+        return audit()
+
     if command.startswith("/handoff-reconcile "):
         from xilon.release_handoff import reconcile_validated
         return reconcile_validated(store,command.split(maxsplit=1)[1].strip())

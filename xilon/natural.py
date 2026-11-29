@@ -16,6 +16,7 @@ def resolve_command(text):
         "arata calendarul publicarilor":"/social-calendar",
         "verifica operatiunile incerte":"/reconciliation",
         "verifica configurarea":"/readiness",
+        "verifica securitatea":"/security-audit",
     }
     aliases.update({"auditeaza toate proiectele":"/project-audit","arata proiectele":"/projects","verifica incidentele":"/triage","arata coada de remedieri":"/remediation-queue","verifica starea ai":"/ai-status"})
     from xilon.context import resolve
