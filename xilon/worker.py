@@ -126,7 +126,52 @@ def monitor_play(store, owner):
         store.db.execute("UPDATE play_monitor SET due=?, failures=? WHERE id=1",
                          (time.time()+delay, failures))
 
+def policy_sources(store, incident_id, package):
+    """Find candidate source files using real repository contents."""
+    import re
+    from urllib.parse import quote
+    record = store.db.execute("SELECT assessment FROM play_incidents WHERE id=?", (incident_id,)).fetchone()
+    if not record:
+        raise ValueError("Incident absent")
+    incident = json.loads(record[0])
+    if package not in incident["packages"]:
+        raise ValueError("Pachetul nu este asociat incidentului")
+    repository = play_project(package)
+    dev = Developer(repository)
+    branch = dev.call("GET", "")["default_branch"]
+    head = dev.call("GET", "/git/ref/heads/"+quote(branch,safe="/"))["object"]["sha"]
+    tree = dev.call("GET", "/git/trees/"+head, params={"recursive":"1"})
+    categories = {m["category"] for m in incident["assessment"]["matches"]}
+    patterns = {
+        "subscription_currency": r"billing|subscription|paywall|premium|purchase|pricing",
+        "listing_mismatch": r"AndroidManifest|strings[.]xml|launcher|branding",
+        "missing_sources": r"source|attribution|disclaimer|provider|government",
+        "privacy": r"privacy|consent|permission|analytics|telemetry",
+        "sdk": r"gradle|versions[.]toml"
+    }
+    terms = [patterns[c] for c in categories if c in patterns]
+    paths = sorted({e["path"] for e in tree["tree"] if e["type"]=="blob"
+                    and e["path"].endswith((".kt",".java",".xml",".gradle",".kts",".toml"))
+                    and any(re.search(p,e["path"],re.I) for p in terms)})
+    verified = []
+    for path in paths[:15]:
+        try:
+            source = dev.read(path, head)
+            verified.append({"path":path,"blob_sha":source["sha"]})
+        except Exception:
+            continue
+    return {"incident_id":incident_id,"package":package,"repository":repository,
+            "head":head,"categories":sorted(categories),"candidates":verified,
+            "partial":bool(tree.get("truncated")) or len(paths)>15 or len(verified)<min(15,len(paths)),
+            "state":"candidate_sources_only","release_authorized":False}
+
 def route(command, store):
+    if command.startswith("/play-sources "):
+        parts = command.split()
+        if len(parts)!=3:
+            return {"message":"Utilizare: /play-sources ID_INCIDENT PACHET"}
+        return policy_sources(store, parts[1], parts[2])
+
     if command.startswith("/play-diagnose "):
         return play_incident_plan(store, command.split(maxsplit=1)[1].strip())
     if command.startswith("/play-project "):
