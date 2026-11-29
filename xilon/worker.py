@@ -3,6 +3,7 @@ import json
 import time
 import requests
 from xilon.core import Store
+from xilon.ai import AIUnavailable
 from xilon.integrations import github_status, gmail_incidents, github_inventory, github_failed_jobs
 from xilon.play import play_subscriptions
 from xilon.developer import Developer
@@ -231,6 +232,17 @@ def main():
                     store.finish(job["id"], result)
                     if isinstance(result, dict) and job["command"].strip() != "/forget" and not job["command"].startswith("/"):
                         remember(store, job["command"], result)
+                except AIUnavailable:
+                    # Only replay commands whose AI stage precedes external writes.
+                    if job["command"].startswith(("/repair-next ", "/pipeline-start ", "/apply ", "/batch-apply ")):
+                        result = {"message":"AI indisponibil; verifică starea înainte de reluare."}
+                        store.finish(job["id"], result, failed=True)
+                    else:
+                        deferred = store.defer(job["id"])
+                        if deferred:
+                            queue_result(store, owner, "deferred:"+job["id"], {"message":"Sarcina a fost amânată până la disponibilitatea AI."})
+                            continue
+                        result = {"message":"Limita de reîncercări AI a fost atinsă."}
                 except Exception as exc:
                     result = {"error": type(exc).__name__, "message": "Operațiunea a eșuat. Verifică configurarea și permisiunile pe server."}
                     store.finish(job["id"], result, failed=True)
