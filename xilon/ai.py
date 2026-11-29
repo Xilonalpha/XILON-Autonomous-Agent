@@ -4,35 +4,75 @@ import sqlite3
 import time
 import requests
 
+PROVIDERS = {
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-20b"),
+    "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest"),
+}
+
+def eligible():
+    # Explicit attestation: provider account must have a hard free-only limit.
+    free = set(os.getenv("XILON_FREE_PROVIDERS", "groq").split(","))
+    order = dict.fromkeys(os.getenv("XILON_PROVIDER_ORDER", "groq,mistral").split(","))
+    for name in order:
+        if name not in PROVIDERS or name not in free:
+            continue
+        if name == "mistral" and os.getenv("XILON_MISTRAL_ENABLED") != "1":
+            continue
+        if os.getenv(name.upper()+"_API_KEY"):
+            yield name
+
+def connect():
+    db = sqlite3.connect(os.getenv("XILON_DB","xilon.sqlite"),timeout=15)
+    db.execute("CREATE TABLE IF NOT EXISTS ai_usage(provider TEXT, ts INTEGER, tokens INTEGER)")
+    db.execute("CREATE TABLE IF NOT EXISTS ai_cooldown(provider TEXT PRIMARY KEY, until_ts INTEGER, reason TEXT)")
+    return db
+
+def reserve(provider, estimate, now):
+    from contextlib import closing
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT until_ts FROM ai_cooldown WHERE provider=?", (provider,)).fetchone()
+        if row and row[0]>now:
+            return False
+        db.execute("DELETE FROM ai_usage WHERE ts<?",(now-86400,))
+        count,tokens=db.execute("SELECT count(*),coalesce(sum(tokens),0) FROM ai_usage WHERE provider=?",(provider,)).fetchone()
+        minute=db.execute("SELECT count(*) FROM ai_usage WHERE provider=? AND ts>?",(provider,now-60)).fetchone()[0]
+        prefix="XILON_"+provider.upper()+"_"
+        if count>=int(os.getenv(prefix+"DAILY_REQUESTS","100")) or minute>=int(os.getenv(prefix+"RPM","5")) or tokens+estimate>int(os.getenv(prefix+"DAILY_TOKENS","50000")):
+            return False
+        db.execute("INSERT INTO ai_usage VALUES(?,?,?)",(provider,now,estimate))
+        return True
+
+def cooldown(provider, seconds, reason):
+    from contextlib import closing
+    with closing(connect()) as db, db:
+        db.execute("INSERT INTO ai_cooldown VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE SET until_ts=excluded.until_ts,reason=excluded.reason",(provider,int(time.time())+seconds,reason))
+
 def generate(prompt, system="", task="route"):
-    providers = ["groq","mistral"] if task=="route" else ["mistral","groq"]
-    for provider in providers:
-        if provider=="mistral" and os.getenv("XILON_MISTRAL_ENABLED")!="1":
-            continue
-        key=os.getenv(provider.upper()+"_API_KEY")
-        if not key:
-            continue
-        model=os.getenv("XILON_"+provider.upper()+"_MODEL", "llama-3.3-70b-versatile" if provider=="groq" else "mistral-small-latest")
+    for provider in eligible():
+        url, default = PROVIDERS[provider]
+        key=os.environ[provider.upper()+"_API_KEY"]
+        prefix="XILON_"+provider.upper()+"_"
+        model=os.getenv(prefix+task.upper()+"_MODEL",os.getenv(prefix+"MODEL",default))
         limit=1024 if task=="route" else 8192
         estimate=len((prompt+system).encode("utf-8"))+limit+512
-        now=int(time.time())
-        with sqlite3.connect(os.getenv("XILON_DB","xilon.sqlite"),timeout=15) as db:
-            db.execute("CREATE TABLE IF NOT EXISTS ai_usage(provider TEXT, ts INTEGER, tokens INTEGER)")
-            db.execute("BEGIN IMMEDIATE")
-            db.execute("DELETE FROM ai_usage WHERE ts<?",(now-86400,))
-            count,tokens=db.execute("SELECT count(*),coalesce(sum(tokens),0) FROM ai_usage WHERE provider=?",(provider,)).fetchone()
-            minute=db.execute("SELECT count(*) FROM ai_usage WHERE provider=? AND ts>?",(provider,now-60)).fetchone()[0]
-            if count>=100 or minute>=5 or tokens+estimate>50000:
-                continue
-            db.execute("INSERT INTO ai_usage VALUES(?,?,?)",(provider,now,estimate))
-        url="https://api.groq.com/openai/v1/chat/completions" if provider=="groq" else "https://api.mistral.ai/v1/chat/completions"
+        if not reserve(provider,estimate,int(time.time())):
+            continue
         try:
             response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":prompt}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90)
             if not response.ok:
+                status=response.status_code
+                delay=86400 if status==402 else 3600 if status in (401,403) else 60
+                if status==429:
+                    try:
+                        delay=max(60,min(86400,int(response.headers.get("Retry-After","60"))))
+                    except ValueError:
+                        delay=60
+                cooldown(provider,delay,"http_"+str(status))
                 continue
             data=json.loads(response.json()["choices"][0]["message"]["content"])
             if isinstance(data,dict):
                 return data
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError):
-            continue
-    raise RuntimeError("AI unavailable or internal quota exhausted")
+            cooldown(provider,60,"request_or_response_error")
+    raise RuntimeError("AI unavailable or free quota exhausted; no paid fallback")
