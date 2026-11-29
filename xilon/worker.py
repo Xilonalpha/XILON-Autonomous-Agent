@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith('/publish-cancel '):
+        from xilon.publisher import cancel
+        return cancel(store,command.split(maxsplit=1)[1].strip())
+
     if command.strip()=="/backup-create":
         from xilon.backup import create
         return create(store)

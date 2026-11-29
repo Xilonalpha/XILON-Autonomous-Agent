@@ -104,3 +104,13 @@ def status(store,key):
     if not row:
         raise ValueError("Plan absent")
     return {"id":key,"state":row[1],**json.loads(row[0]),"review_approved":False}
+
+
+def cancel(store,key):
+    """Cancel only a local, unsubmitted plan; never touch remote edits."""
+    init(store)
+    with store.db:
+        changed=store.db.execute("UPDATE publication_plans SET state='cancelled' WHERE id=? AND state IN ('prepared','validated','validation_failed')",(key,)).rowcount
+        if changed!=1:
+            raise ValueError("Plan absent sau anulare nesigură")
+    return {"id":key,"state":"cancelled","remote_write":False}
