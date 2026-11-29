@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    from xilon.coordination import execute_steps
+    combined=execute_steps(command,store,route)
+    if combined is not None:
+        return combined
     from xilon.natural import resolve_command
     natural=resolve_command(command)
     if natural:

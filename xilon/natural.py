@@ -29,3 +29,18 @@ def resolve_command(text):
         if match:
             return command+" "+match.group(1)
     return None
+
+
+def resolve_steps(text):
+    """Resolve all clauses before executing any; never infer write authority."""
+    if text.lstrip().startswith("/"):
+        return None
+    parts=re.split(r"\s+(?:si apoi|apoi|si)\s+|\s*;\s*",normalize(text))
+    if len(parts)==1:
+        return None
+    if len(parts)>5:
+        raise ValueError("Maximum cinci operațiuni")
+    commands=[resolve_command(part) for part in parts]
+    if any(command is None for command in commands):
+        return []
+    return list(dict.fromkeys(commands))
