@@ -61,3 +61,32 @@ def apply(store, job_id):
     dev.call("POST","/git/refs",json={"ref":"refs/heads/"+branch,"sha":commit})
     pr=dev.call("POST","/pulls",json={"title":"XILON batch repair "+job_id,"head":branch,"base":base,"draft":True,"body":"Generated multi-file repair; CI and review required."})
     return {"state":"draft_pr_created","commit":commit,"branch":branch,"pr":pr["html_url"]}
+
+
+def apply_retry(draft, pipeline_id):
+    """Apply a validated retry to its existing isolated branch, never main."""
+    if not re.fullmatch(r"[a-f0-9]{32}", pipeline_id):
+        raise ValueError("Pipeline invalid")
+    branch = "xilon/repair-" + pipeline_id
+    if draft.get("state") != "batch_draft_unverified" or draft.get("base") != branch:
+        raise ValueError("Propunere de autocorecție invalidă")
+    changes = draft["changes"]
+    if not 1 <= len(changes) <= 5 or len({c["path"] for c in changes}) != len(changes):
+        raise ValueError("Modificări invalide")
+    dev = Developer(draft["repository"])
+    ref = "/git/refs/heads/" + quote(branch, safe="/")
+    head = dev.call("GET", ref)["object"]["sha"]
+    if head != draft["head"]:
+        raise ValueError("Ramura s-a modificat")
+    for c in changes:
+        if not allowed(c["path"]) or not isinstance(c["content"], str) or not c["content"].strip() or len(c["content"]) > 150000:
+            raise ValueError("Sursă invalidă")
+        if dev.read(c["path"], head)["content"] == c["content"]:
+            raise ValueError("Corecție fără modificări")
+    tree = dev.call("GET", "/git/commits/" + head)["tree"]["sha"]
+    new_tree = dev.call("POST", "/git/trees", json={"base_tree":tree,"tree":[{"path":c["path"],"mode":"100644","type":"blob","content":c["content"]} for c in changes]})["sha"]
+    commit = dev.call("POST", "/git/commits", json={"message":"XILON iterative repair " + pipeline_id,"tree":new_tree,"parents":[head]})["sha"]
+    if dev.call("GET", ref)["object"]["sha"] != head:
+        raise ValueError("Conflict înainte de publicare")
+    dev.call("PATCH", ref, json={"sha":commit,"force":False})
+    return {"branch":branch,"commit":commit,"previous_commit":head,"state":"retry_commit_created","release_authorized":False}
