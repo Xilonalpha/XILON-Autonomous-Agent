@@ -40,7 +40,45 @@ def diagnostic_repair(repository, run_id=None):
         return draft
     return {"message":"Nu există o eroare recentă cu surse verificate pe commitul curent al ramurii principale. Nu generez corecții fără dovezi."}
 
+
+def scan_play_notices(store):
+    """Persist read-only policy leads; never authorize writes from email."""
+    import re
+    from email.utils import parseaddr
+    store.db.execute("""CREATE TABLE IF NOT EXISTS play_incidents (
+        id TEXT PRIMARY KEY, assessment TEXT NOT NULL, detected REAL NOT NULL)""")
+    store.db.commit()
+    report = gmail_incidents()
+    found = []
+    for item in report["messages"]:
+        headers = {h["name"].lower(): h["value"] for h in item["headers"]}
+        sender = parseaddr(headers.get("from", ""))[1].lower()
+        if sender.rpartition("@")[2] != "google.com":
+            continue
+        subject = headers.get("subject", "")
+        snippet = item.get("snippet", "")
+        assessment = classify_notice(subject, snippet)
+        packages = [p for p in os.getenv("XILON_PACKAGES", "").split(",") if p and re.search(r"(?<![\\w.])" + re.escape(p) + r"(?![\\w.])", subject + " " + snippet)]
+        record = {"id":item["id"], "subject":subject[:300], "packages":packages,
+                  "assessment":assessment, "state":"awaiting_console_verification"}
+        with store.db:
+            cursor = store.db.execute("INSERT OR IGNORE INTO play_incidents VALUES(?,?,?)",
+                                      (item["id"], json.dumps(record, ensure_ascii=False), time.time()))
+        if cursor.rowcount:
+            found.append(record)
+    return {"new_incidents":found, "more":report["more"], "verified":False}
+
+def list_play_incidents(store):
+    store.db.execute("""CREATE TABLE IF NOT EXISTS play_incidents (
+        id TEXT PRIMARY KEY, assessment TEXT NOT NULL, detected REAL NOT NULL)""")
+    return {"incidents":[json.loads(r[0]) for r in store.db.execute(
+        "SELECT assessment FROM play_incidents ORDER BY detected DESC LIMIT 30")]}
+
 def route(command, store):
+    if command.strip() == '/play-scan':
+        return scan_play_notices(store)
+    if command.strip() == '/play-incidents':
+        return list_play_incidents(store)
     if command.startswith("/retry-evidence "):
         from xilon.selfrepair import pipeline_retry_evidence
         return pipeline_retry_evidence(store, command.split(maxsplit=1)[1].strip())
