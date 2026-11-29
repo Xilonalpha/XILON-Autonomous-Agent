@@ -11,4 +11,5 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m compileall -q xilon tests agent_xilon.py
+      - run: pip install -r requirements-core.txt
       - run: python -m unittest discover -s tests

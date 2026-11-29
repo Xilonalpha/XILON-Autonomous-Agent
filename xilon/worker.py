@@ -5,12 +5,14 @@ import requests
 from xilon.core import Store
 from xilon.integrations import github_status, gmail_incidents, github_inventory, github_failed_jobs
 from xilon.play import play_subscriptions
+from xilon.developer import Developer
+from xilon.repair import propose_repair
 from xilon.compliance import classify_notice
 
 def route(command, store):
     from google import genai
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action, repository și package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, unsupported. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
+    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action, repository și package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, unsupported. Pentru failed_jobs include run_id numeric; pentru repair_draft include path și issue. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
     plan = json.loads(response.text)
     action = plan.get("action")
     if action == "status":
@@ -29,6 +31,10 @@ def route(command, store):
         return github_failed_jobs(plan.get("repository", ""))
     if action == "subscriptions":
         return play_subscriptions(plan.get("package", ""))
+    if action == "failed_jobs":
+        return Developer(plan.get("repository", "")).failed_jobs(plan.get("run_id"))
+    if action == "repair_draft":
+        return propose_repair(plan.get("repository", ""), plan.get("path", ""), plan.get("issue", command))
     return {"status":"unsupported","message":"Acțiunea nu este implementată sau autorizată."}
 
 def telegram(method, **payload):

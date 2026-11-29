@@ -11,3 +11,6 @@ Gmail returnează notificări candidate, nu confirmă autenticitatea sau starea 
 
 ## v0.3
 Inventar GitHub read-only, filtrarea execuțiilor CI eșuate, clasificare preliminară a notificărilor și listarea abonamentelor Android Publisher. Configurează XILON_PACKAGES (allowlist separată prin virgule) și XILON_PLAY_CREDENTIALS (JSON service account cu permisiuni minime). Nu există încă upload AAB sau editare. Clasificarea Gmail folosește doar fragmentul disponibil și poate rata detalii. Nu este o verificare a stării Play Console.
+
+## v0.4
+Citire fișiere GitHub autorizate, diagnostic al joburilor CI după run ID și propuneri Gemini de corecții pentru un fișier. Propunerile rămân în SQLite, nu sunt aplicate. Codul autorizat este transmis către Gemini la cererea de remediere; nu folosi pe fișiere confidențiale. Filtrarea numelor sensibile nu garantează detectarea secretelor din conținut. Nu sunt executate teste Android de către agent.
