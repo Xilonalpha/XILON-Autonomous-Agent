@@ -20,7 +20,7 @@ def inspect_image(data):
     return {"width":width,"height":height,"format":fmt,"sha256":hashlib.sha256(data).hexdigest(),
             "semantic_analysis_verified":False}
 
-def attachment(store,incident_id,index):
+def attachment(store,incident_id,index,include_bytes=False):
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
     row=store.db.execute("SELECT assessment FROM play_incidents WHERE id=?",(incident_id,)).fetchone()
@@ -39,4 +39,5 @@ def attachment(store,incident_id,index):
     if len(encoded)>MAX_BYTES*2:
         raise ValueError("Atașament prea mare")
     data=base64.urlsafe_b64decode(encoded+"="*(-len(encoded)%4))
-    return {"incident":incident_id,"filename":item["filename"],**inspect_image(data)}
+    evidence={"incident":incident_id,"filename":item["filename"],**inspect_image(data)}
+    return (evidence,data) if include_bytes else evidence

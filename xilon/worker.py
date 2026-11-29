@@ -170,6 +170,13 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/vision-analyze "):
+        from xilon.vision import analyze
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /vision-analyze INCIDENT INDEX")
+        return analyze(store,parts[1],int(parts[2]))
+
     if command.startswith("/publish-reconcile "):
         from xilon.play_reconcile import observe
         return observe(store,command.split(maxsplit=1)[1].strip())
