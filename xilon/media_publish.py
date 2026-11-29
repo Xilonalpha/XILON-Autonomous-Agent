@@ -56,14 +56,17 @@ def tiktok(path,payload):
     size=path.stat().st_size
     # Inbox upload, not direct posting. Creator must complete publication.
     response=requests.post("https://open.tiktokapis.com/v2/post/publish/inbox/video/init/",headers=headers,json={"source_info":{"source":"FILE_UPLOAD","video_size":size,"chunk_size":size,"total_chunk_count":1}},timeout=30,allow_redirects=False)
-    response.raise_for_status()
+    if not 200<=response.status_code<300:
+        raise RuntimeError("Inițializare TikTok neconfirmată")
     data=response.json()
     if data.get("error",{}).get("code")!="ok":
         raise RuntimeError("Inițializare TikTok respinsă")
     from urllib.parse import urlsplit
+    if not isinstance(data.get("data",{}).get("publish_id"),str) or not data["data"]["publish_id"]:
+        raise RuntimeError("ID TikTok absent")
     upload=data["data"]["upload_url"]
     parsed=urlsplit(upload)
-    if parsed.scheme!="https" or not parsed.hostname or not parsed.hostname.endswith(".tiktokapis.com"):
+    if parsed.scheme!="https" or parsed.username or parsed.password or parsed.port not in (None,443) or not parsed.hostname or not parsed.hostname.endswith(".tiktokapis.com"):
         raise ValueError("Destinație upload neacceptată")
     with path.open("rb") as source:
         result=requests.put(upload,data=source,headers={"Content-Type":"video/mp4","Content-Length":str(size),"Content-Range":f"bytes 0-{size-1}/{size}"},timeout=120,allow_redirects=False)
@@ -80,6 +83,9 @@ def execute(store,key):
     if any(platform not in os.getenv(var,"").split(",") for var in ("XILON_SOCIAL_ENABLED","XILON_SOCIAL_NO_COST_CONFIRMED")):
         raise ValueError("Platformă neautorizată")
     payload=json.loads(row["payload"])
+    campaign=get(store,row["campaign"])
+    if campaign["state"]!="approved" or campaign["posts"].get(platform)!=payload["description"] or campaign["listing"]["title"][:100]!=payload["title"]:
+        raise ValueError("Aprobarea sau conținutul campaniei s-a schimbat")
     path,digest=media_file(row["campaign"])
     if digest!=payload["sha256"] or time.time()-payload["created"]>86400:
         raise ValueError("Material modificat sau aprobare expirată")
