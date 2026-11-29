@@ -25,6 +25,10 @@ def readiness():
     for service,keys in SERVICES.items():
         missing=[k for k in keys if not os.getenv(k)]
         result[service]={"configured":not missing,"missing":missing,"connection_verified":False}
+    result["youtube"]["analytics_credentials_configured"]=bool(os.getenv("XILON_YOUTUBE_ANALYTICS_CREDENTIALS"))
+    confirmed=set(os.getenv("XILON_SOCIAL_NO_COST_CONFIRMED","").split(","))
+    for platform in ("facebook","instagram","reddit","x","linkedin","tiktok","youtube"):
+        result[platform]["no_cost_attested"]=platform in confirmed
     result["media"]={"configured":bool(os.getenv("XILON_MEDIA_DIR")),"missing_tools":[t for t in ("ffmpeg","ffprobe") if not shutil.which(t)],"connection_verified":False}
     result["release"]["missing_tools"]=[t for t in ("jarsigner","keytool") if not shutil.which(t)]
     from xilon.security_audit import audit

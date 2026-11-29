@@ -1,0 +1,1 @@
+Readiness now distinguishes YouTube upload and analytics credentials, reports social no-cost attestations, checks Telegram token syntax and requires absolute writable storage paths. These are local checks only, not proof of authentication, billing or permissions. No credentials are printed.
