@@ -23,7 +23,12 @@ def inspect():
             credentials[name]="valid_object" if value and isinstance(json.loads(value),dict) and json.loads(value) else "missing_or_invalid"
         except ValueError:
             credentials[name]="invalid_json"
-    return {"dependencies":checks,"directories_writable":directories,"json_configuration":credentials,
+    database=os.getenv("XILON_DB")
+    path=Path(database) if database else None
+    db_ready=bool(path and path.is_absolute() and path.is_file() and os.access(path,os.R_OK|os.W_OK) and os.access(path.parent,os.W_OK|os.X_OK))
+    owner=os.getenv("TELEGRAM_CHAT_ID","")
+    telegram={"token_present":bool(os.getenv("TELEGRAM_BOT_TOKEN")),"owner_id_valid":owner.isascii() and owner.isdecimal() and len(owner)<=20 and int(owner)>0}
+    return {"database_ready":db_ready,"telegram":telegram,"dependencies":checks,"directories_writable":directories,"json_configuration":credentials,
             "tools":{name:bool(shutil.which(name)) for name in ("ffmpeg","ffprobe","jarsigner","keytool")},
             "external_connections_verified":False}
 
