@@ -19,7 +19,35 @@ from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, vali
 
 from xilon.context import projects, history, remember, clear, resolve
 
+def diagnostic_repair(repository, run_id=None):
+    from urllib.parse import quote
+    report = github_failed_jobs(repository)
+    dev = Developer(repository)
+    base = dev.call("GET", "")["default_branch"]
+    head = dev.call("GET", "/git/ref/heads/" + quote(base, safe="/"))["object"]["sha"]
+    runs = [r for r in report["failed_runs"] if r.get("head_sha") == head and r.get("head_branch") == base and (run_id is None or r.get("id") == run_id)]
+    for run in runs:
+        paths = [c["path"] for c in run["source_candidates"] if c["state"] == "exists_at_failed_commit"]
+        evidence = "\n".join(e.get("log", {}).get("excerpt", "") for e in run["diagnostics"]).strip()
+        if not paths or not evidence:
+            continue
+        draft = batch_propose(repository, paths, evidence[:4000])
+        if draft["head"] != head or draft["base"] != base:
+            return {"message":"Codul s-a schimbat în timpul analizei. Repetă diagnosticul."}
+        draft["diagnostic_run_id"] = run["id"]
+        draft["diagnostic_url"] = run["html_url"]
+        return draft
+    return {"message":"Nu există o eroare recentă cu surse verificate pe commitul curent al ramurii principale. Nu generez corecții fără dovezi."}
+
 def route(command, store):
+    if command.startswith("/diagnose-repair "):
+        parts = command.split()
+        if len(parts) not in (2,3) or (len(parts)==3 and not parts[2].isdigit()):
+            return {"message":"Utilizare: /diagnose-repair proiect [run_id]"}
+        repo = resolve(parts[1])
+        if not repo:
+            return {"message":"Proiect neautorizat. Verifică /projects."}
+        return diagnostic_repair(repo, int(parts[2]) if len(parts)==3 else None)
     if command.startswith('/failures '):
         repo = resolve(command.split(maxsplit=1)[1].strip())
         if not repo:
