@@ -34,5 +34,5 @@ def report(store):
         if table not in tables:
             continue
         columns={"social_posts":"campaign,platform,state","release_handoffs":"remediation,plan,state","lifecycle_campaigns":"release_id,campaign,state"}.get(table,"id,state")
-        result[table]=[dict(r) for r in store.db.execute("SELECT "+columns+" FROM "+table+" WHERE state IN ('reconciliation_required','manual_reconciliation') LIMIT 50")]
+        result[table]=[dict(r) for r in store.db.execute("SELECT "+columns+" FROM "+table+" WHERE state IN ('reconciliation_required','manual_reconciliation','ai_limit_reached','limit_reached') LIMIT 50")]
     return result

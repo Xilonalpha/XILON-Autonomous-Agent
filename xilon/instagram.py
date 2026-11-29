@@ -46,7 +46,8 @@ def create(path,payload):
     return {"remote_id":str(identifier),"state":"container_created"}
 
 def publish(store,key):
-    from xilon.media_publish import init,media_file
+    from xilon.media_publish import init
+    from xilon.marketing import get
     import json,time
     init(store)
     row=store.db.execute("SELECT * FROM media_uploads WHERE id=? AND platform='instagram'",(key,)).fetchone()
@@ -57,8 +58,13 @@ def publish(store,key):
     payload=json.loads(row["payload"])
     if time.time()-payload["created"]>86400:
         raise ValueError("Autorizare expirată")
+    campaign=get(store,row["campaign"])
+    if campaign["state"]!="approved" or campaign["posts"].get("instagram")!=payload["description"]:
+        raise ValueError("Aprobarea campaniei s-a schimbat")
     base,_=configuration()
     identifier=payload["remote_id"]
+    if not isinstance(identifier,str) or not identifier.isdigit():
+        raise ValueError("Container invalid")
     version=os.environ["XILON_META_API_VERSION"]
     status=call("GET",f"https://graph.facebook.com/{version}/{identifier}",params={"fields":"status_code"})
     if status.get("status_code")!="FINISHED":
@@ -68,7 +74,7 @@ def publish(store,key):
             raise ValueError("Conflict publicare")
     try:
         result=call("POST",base+"/media_publish",data={"creation_id":identifier})
-        if not result.get("id"):
+        if not str(result.get("id","")).isdigit():
             raise RuntimeError("Publicare neconfirmată")
     except Exception:
         with store.db:
