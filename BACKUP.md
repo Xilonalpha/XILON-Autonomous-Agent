@@ -1,0 +1,3 @@
+# SQLite backup
+
+Set XILON_BACKUP_DIR to a private directory (0700) on persistent storage. /backup-create creates a consistent SQLite snapshot using the online backup API, checks it and syncs it to disk. /database-check performs SQLite quick_check. Snapshots contain sensitive operational data; protect them and copy them to a separate trusted storage location. No automatic deletion or restoration is performed. Restore only with the worker stopped, after preserving the current database and reconciling external operations. A snapshot is not proof of remote state. Retention and restore drills remain deployment tasks.

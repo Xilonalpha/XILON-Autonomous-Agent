@@ -170,6 +170,13 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/backup-create":
+        from xilon.backup import create
+        return create(store)
+    if command.strip()=="/database-check":
+        from xilon.backup import integrity
+        return integrity(store.db)
+
     if command.strip()=="/security-audit":
         from xilon.security_audit import audit
         return audit()
