@@ -66,4 +66,22 @@ def github_failed_jobs(repository):
             run["diagnostics_partial"] = len(run["diagnostics"]) < len(jobs) or run["jobs_truncated"]
         except Exception as exc:
             run["diagnostics_error"] = type(exc).__name__
+    import re
+    from xilon.batch_repair import allowed
+    for run in failures:
+        candidates = set()
+        for entry in run["diagnostics"]:
+            excerpt = entry.get("log", {}).get("excerpt", "")
+            for match in re.finditer(r"(?:app/src/|src/)[A-Za-z0-9_./-]+\.(?:kt|java)\b", excerpt):
+                candidate = match.group()
+                if allowed(candidate):
+                    candidates.add(candidate)
+        run["source_candidates"] = []
+        run["source_candidates_partial"] = len(candidates)>5
+        for candidate in sorted(candidates)[:5]:
+            try:
+                source = dev.read(candidate, run["head_sha"])
+                run["source_candidates"].append({"path":candidate,"blob_sha":source["sha"],"state":"exists_at_failed_commit"})
+            except Exception as exc:
+                run["source_candidates"].append({"path":candidate,"state":"unverified","error":type(exc).__name__})
     return {"repository":repository,"failed_runs":failures,"scope":"latest five runs; at most three failed job logs","diagnosis_verified":False}
