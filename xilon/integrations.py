@@ -16,7 +16,7 @@ def gmail_incidents():
     import json
     credentials = Credentials.from_authorized_user_info(json.loads(os.environ["XILON_GMAIL_CREDENTIALS"]), ["https://www.googleapis.com/auth/gmail.readonly"])
     service = build("gmail", "v1", credentials=credentials, cache_discovery=False)
-    items = service.users().messages().list(userId="me", q='subject:"Action Required" subject:"Google Play Policies"', maxResults=30).execute()
+    items = service.users().messages().list(userId="me", q='{subject:"Action Required" subject:"Google Play Policies" subject:"App rejected"}', maxResults=30).execute()
     results = []
     for item in items.get("messages", []):
         msg = service.users().messages().get(userId="me", id=item["id"], format="metadata", metadataHeaders=["Subject","From","Date"]).execute()
