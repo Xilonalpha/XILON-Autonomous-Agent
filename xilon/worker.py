@@ -8,9 +8,20 @@ from xilon.play import play_subscriptions
 from xilon.developer import Developer
 from xilon.repair import propose_repair
 from xilon.apply import apply_draft, pull_status
+from xilon.ci import dispatch, runs
 from xilon.compliance import classify_notice
 
 def route(command, store):
+    if command.startswith('/build '):
+        parts = command.split()
+        if len(parts) != 4:
+            raise ValueError('Utilizare: /build owner/repo workflow.yml branch')
+        return dispatch(*parts[1:])
+    if command.startswith('/runs '):
+        parts = command.split()
+        if len(parts) != 3:
+            raise ValueError('Utilizare: /runs owner/repo branch')
+        return runs(*parts[1:])
     # Explicit owner command only; never grant write authority to model output.
     if command.startswith('/apply '):
         return apply_draft(store, command.split(maxsplit=1)[1].strip())
