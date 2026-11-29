@@ -2,7 +2,7 @@
 import json
 import time
 from xilon.remediation_release import prepare_release
-from xilon.publisher import execute,status
+from xilon.publisher import execute,status,init as init_publication_plans
 
 def init(store):
     store.db.execute("""CREATE TABLE IF NOT EXISTS release_handoffs (
@@ -23,6 +23,7 @@ def inspect(store,key):
 
 def validate_draft(store,key,track):
     init(store)
+    init_publication_plans(store)
     with store.db:
         store.db.execute("BEGIN IMMEDIATE")
         existing=store.db.execute("SELECT plan,state FROM release_handoffs WHERE remediation=?",(key,)).fetchone()
