@@ -8,6 +8,8 @@ def normalize(text):
 def resolve_command(text):
     value=" ".join(normalize(text).split()).rstrip("?! .")
     aliases={
+        "verifica conectivitatea":"/connectivity",
+        "verifica conexiunile externe":"/connectivity",
         "verifica starea agentului":"/dashboard",
         "verifica motoarele":"/engine-health",
         "ce aplicatii au fost respinse":"/triage",

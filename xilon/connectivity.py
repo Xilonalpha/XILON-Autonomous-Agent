@@ -64,12 +64,24 @@ def probe():
         data=build("youtube","v3",credentials=creds,cache_discovery=False).channels().list(part="id",mine=True).execute(num_retries=0)
         if not data.get("items"):
             raise RuntimeError("Channel absent")
+    def x_identity():
+        from requests_oauthlib import OAuth1
+        auth=OAuth1(*(os.environ[k] for k in ("X_API_KEY","X_API_SECRET","X_ACCESS_TOKEN","X_ACCESS_SECRET")))
+        response=requests.get("https://api.x.com/2/users/me",auth=auth,timeout=15,allow_redirects=False)
+        if response.status_code!=200 or not response.json().get("data",{}).get("id"):
+            raise RuntimeError("Identity absent")
+    def linkedin():
+        data=social_get("https://api.linkedin.com/v2/userinfo",os.environ["XILON_LINKEDIN_TOKEN"])
+        if not data.get("sub"):
+            raise RuntimeError("Identity absent")
     def play():
         from xilon.release import service
         package=next(p for p in os.environ["XILON_PACKAGES"].split(",") if p)
         service(package).monetization().subscriptions().list(packageName=package,pageSize=1).execute(num_retries=0)
     run("play",os.getenv("XILON_PLAY_CREDENTIALS") and os.getenv("XILON_PACKAGES"),play)
     for platform,keys,callback in (
+        ("x",("X_API_KEY","X_API_SECRET","X_ACCESS_TOKEN","X_ACCESS_SECRET"),x_identity),
+        ("linkedin",("XILON_LINKEDIN_TOKEN",),linkedin),
         ("facebook",("XILON_FACEBOOK_PAGE_TOKEN","XILON_FACEBOOK_PAGE_ID","XILON_META_API_VERSION"),lambda:meta("facebook")),
         ("instagram",("XILON_INSTAGRAM_TOKEN","XILON_INSTAGRAM_ACCOUNT","XILON_META_API_VERSION"),lambda:meta("instagram")),
         ("reddit",("XILON_REDDIT_TOKEN","XILON_REDDIT_USER_AGENT"),reddit),
