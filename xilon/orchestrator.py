@@ -25,7 +25,7 @@ def readiness():
         result[service]={"configured":not missing,"missing":missing,"connection_verified":False}
     result["media"]={"configured":bool(os.getenv("XILON_MEDIA_DIR")),"missing_tools":[t for t in ("ffmpeg","ffprobe") if not shutil.which(t)],"connection_verified":False}
     result["release"]["missing_tools"]=[t for t in ("jarsigner","keytool") if not shutil.which(t)]
-    return {"services":result,"ai":provider_status(),"production_release_enabled":False}
+    return {"services":result,"ai":provider_status(),"production_release_enabled":False,"production_draft_packages_configured":bool(os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES"))}
 
 def dashboard(store):
     tables={r[0] for r in store.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}

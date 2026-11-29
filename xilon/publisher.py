@@ -10,9 +10,14 @@ def init(store):
     store.db.execute("CREATE TABLE IF NOT EXISTS publication_plans (id TEXT PRIMARY KEY,payload TEXT NOT NULL,state TEXT NOT NULL)")
     store.db.commit()
 
+def track_allowed(package,track):
+    if track in ("internal","alpha","beta"):
+        return
+    if track!="production" or package not in os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES","").split(","):
+        raise ValueError("Canal neautorizat")
+
 def prepare(store,package,filename,track):
-    if track not in ("internal","alpha","beta"):
-        raise ValueError("Numai canale de test; producția nu este activată")
+    track_allowed(package,track)
     evidence=check(store,package,filename)
     signature=verify(package,filename)
     if signature["sha256"]!=evidence["sha256"]:
@@ -34,6 +39,7 @@ def execute(store,key,submit=False):
     if not row or row[1]!=("validated" if submit else "prepared"):
         raise ValueError("Plan absent sau stare invalidă")
     p=json.loads(row[0])
+    track_allowed(p["package"],p["track"])
     if time.time()-p["created"]>86400:
         raise ValueError("Plan expirat")
     evidence=check(store,p["package"],p["filename"])
@@ -60,7 +66,7 @@ def execute(store,key,submit=False):
             edits.tracks().update(**args,track=p["track"],body={"track":p["track"],"releases":releases}).execute()
             edits.validate(**args).execute()
             if submit:
-                edits.commit(**args).execute()
+                edits.commit(**args,changesNotSentForReview=True).execute()
         state="draft_submitted" if submit else "validated"
         p["version_code"]=version
     except Exception:

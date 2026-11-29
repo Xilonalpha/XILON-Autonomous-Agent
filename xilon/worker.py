@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/publish-reconcile "):
+        from xilon.play_reconcile import observe
+        return observe(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/instagram-publish "):
         from xilon.instagram import publish
         return publish(store,command.split(maxsplit=1)[1].strip())
@@ -216,7 +220,7 @@ def route(command, store):
         from xilon.orchestrator import readiness,dashboard,triage
         return readiness() if command.strip()=="/readiness" else dashboard(store) if command.strip()=="/dashboard" else triage(store)
     if command.strip()=="/capabilities":
-        return {"message":"Comenzi: /readiness, /dashboard, /triage, /play-scan, /play-account, /play-portfolio, /play-plan ID, /play-auto-repair INCIDENT PACHET WORKFLOW, /pipeline-status ID, /ci-artifacts ID, /publish-prepare PACHET AAB TRACK, /campaign-prepare PACHET LIMBA PLATFORME, /social-calendar. Publicarea în producție nu este activată."}
+        return {"message":"Comenzi: /readiness, /dashboard, /triage, /play-scan, /play-account, /play-portfolio, /play-plan ID, /play-auto-repair INCIDENT PACHET WORKFLOW, /pipeline-status ID, /ci-artifacts ID, /publish-prepare PACHET AAB TRACK, /campaign-prepare PACHET LIMBA PLATFORME, /social-calendar. Producția permite numai drafturi autorizate explicit, fără lansare publică."}
 
     if command.startswith("/social-schedule "):
         from xilon.scheduler import schedule
