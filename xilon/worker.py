@@ -170,6 +170,13 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/analytics-collect "):
+        from xilon.commercial import collect
+        return collect(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith("/analytics-history "):
+        from xilon.commercial import history
+        return history(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/vision-correlate "):
         from xilon.evidence_links import correlate
         parts=command.split()
