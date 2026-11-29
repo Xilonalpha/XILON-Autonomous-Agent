@@ -16,12 +16,24 @@ def track_allowed(package,track):
     if track!="production" or package not in os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES","").split(","):
         raise ValueError("Canal neautorizat")
 
+def ensure_available(store,package,sha,exclude=None):
+    for row in store.db.execute("SELECT id,payload,state FROM publication_plans WHERE state IN ('prepared','validated','executing','reconciliation_required','draft_submitted')"):
+        if row["id"]==exclude:
+            continue
+        other=json.loads(row["payload"])
+        if other["package"]!=package:
+            continue
+        if row["state"] in ("executing","reconciliation_required") or other["sha256"]==sha:
+            raise ValueError("Plan concurent sau artefact deja procesat")
+
 def prepare(store,package,filename,track):
     track_allowed(package,track)
     evidence=check(store,package,filename)
     signature=verify(package,filename)
     if signature["sha256"]!=evidence["sha256"]:
         raise ValueError("Artefact schimbat")
+    init(store)
+    ensure_available(store,package,evidence["sha256"])
     with temporary_edit(package) as (edits,edit):
         before=edits.tracks().get(packageName=package,editId=edit,track=track).execute()
     payload={"package":package,"filename":filename,"track":track,"before":before,
@@ -29,6 +41,8 @@ def prepare(store,package,filename,track):
     key=uuid.uuid4().hex
     init(store)
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        ensure_available(store,package,evidence["sha256"])
         store.db.execute("INSERT INTO publication_plans VALUES(?,?,'prepared')",(key,json.dumps(payload)))
     return {"id":key,**payload,"state":"prepared","published":False}
 
@@ -48,6 +62,8 @@ def execute(store,key,submit=False):
     if sha!=p["sha256"] or evidence["sha256"]!=sha or signature["sha256"]!=sha or signature["certificate_sha256"]!=p["certificate"]:
         raise ValueError("Artefact sau certificat modificat")
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        ensure_available(store,p["package"],sha,exclude=key)
         if store.db.execute("UPDATE publication_plans SET state='executing' WHERE id=? AND state=?",(key,row[1])).rowcount!=1:
             raise ValueError("Plan ocupat")
     try:
