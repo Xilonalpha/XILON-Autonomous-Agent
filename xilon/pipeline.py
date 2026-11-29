@@ -32,7 +32,7 @@ def launch(store, job_id, workflow):
     result["build"]=build
     with store.db:
         store.db.execute("UPDATE pipelines SET state='waiting_ci', evidence=? WHERE id=?",(json.dumps(result),job_id))
-    return {"pipeline":job_id,"state":"waiting_ci",**result}
+    return {**result,"pipeline":job_id,"state":"waiting_ci"}
 
 def inspect(store, job_id):
     init(store)
@@ -40,6 +40,8 @@ def inspect(store, job_id):
     if not row:
         raise ValueError("Pipeline absent")
     result=json.loads(row["evidence"])
+    if row["state"] in ("ci_passed","ci_failed"):
+        return {"pipeline":job_id,"state":row["state"],"observation":result.get("observation"),"release_authorized":False}
     if row["state"] not in ("waiting_ci","ci_observed"):
         return {"pipeline":job_id,"state":row["state"],"manual_reconciliation":True}
     from xilon.developer import Developer
@@ -52,6 +54,7 @@ def inspect(store, job_id):
     latest=max(matches,key=lambda r:r["id"])
     observation={k:latest.get(k) for k in ("id","status","conclusion","html_url","head_sha")}
     result["observation"]=observation
+    state = ("ci_passed" if observation["conclusion"]=="success" else "ci_failed") if observation["status"]=="completed" else "waiting_ci"
     with store.db:
-        store.db.execute("UPDATE pipelines SET state='ci_observed', evidence=? WHERE id=?",(json.dumps(result),job_id))
-    return {"pipeline":job_id,"state":"ci_observed","observation":observation,"release_authorized":False}
+        store.db.execute("UPDATE pipelines SET state=?, evidence=? WHERE id=?",(state,json.dumps(result),job_id))
+    return {"pipeline":job_id,"state":state,"observation":observation,"release_authorized":False}
