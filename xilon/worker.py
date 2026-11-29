@@ -18,6 +18,8 @@ from xilon.outbox import enqueue as notify, flush
 from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, validate_upload
 
 def route(command, store):
+    if command.strip().lower() in ('/start','/help','salut','buna','bună','hei','cf','ce faci?','ce faci'):
+        return {'message':'Salut! Sunt XILON. Pot verifica proiecte GitHub, analiza notificări Google Play și propune corecții. Spune-mi ce dorești să fac.'}
     if command.strip() == '/status':
         return store.status()
     if command.startswith('/play-tracks '):
@@ -70,8 +72,10 @@ def route(command, store):
     if command.startswith('/apply '):
         return apply_draft(store, command.split(maxsplit=1)[1].strip())
     from xilon.ai import generate
-    plan = generate(command, "Clasifică cererea în JSON cu action, repository, package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, unsupported. Include number pentru pull_status, run_id pentru failed_jobs, path și issue pentru repair_draft.", "route")
+    plan = generate(command, "Clasifică cererea în JSON cu action, repository, package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, conversation, unsupported. Pentru conversation include message cu răspuns natural în română, fără a pretinde executarea unor acțiuni. Include number pentru pull_status, run_id pentru failed_jobs, path și issue pentru repair_draft.", "route")
     action = plan.get("action")
+    if action == "conversation" and isinstance(plan.get("message"), str):
+        return {"message": plan["message"][:3500]}
     if action == "status":
         return store.status()
     if action == "gmail":
@@ -129,7 +133,7 @@ def main():
                 except Exception as exc:
                     result = {"error": type(exc).__name__}
                     store.finish(job["id"], result, failed=True)
-                notify(store, "job:"+job["id"], {"chat_id":owner,"text":("Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
+                notify(store, "job:"+job["id"], {"chat_id":owner,"text":(result["message"] if set(result)=={"message"} and isinstance(result["message"],str) else "Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
         except Exception as exc:
             print(type(exc).__name__, flush=True)
             time.sleep(5)
