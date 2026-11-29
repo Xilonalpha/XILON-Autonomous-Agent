@@ -170,6 +170,12 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip() in ("/readiness","/dashboard","/triage"):
+        from xilon.orchestrator import readiness,dashboard,triage
+        return readiness() if command.strip()=="/readiness" else dashboard(store) if command.strip()=="/dashboard" else triage(store)
+    if command.strip()=="/capabilities":
+        return {"message":"Comenzi: /readiness, /dashboard, /triage, /play-scan, /play-account, /play-portfolio, /play-plan ID, /play-auto-repair INCIDENT PACHET WORKFLOW, /pipeline-status ID, /ci-artifacts ID, /publish-prepare PACHET AAB TRACK, /campaign-prepare PACHET LIMBA PLATFORME, /social-calendar. Publicarea în producție nu este activată."}
+
     if command.startswith("/social-schedule "):
         from xilon.scheduler import schedule
         parts=command.split()
@@ -487,6 +493,8 @@ def queue_result(store, owner, key, result):
     if not plain:
         body = key + "\n" + body
     # Bound UTF-16 length conservatively, including supplementary characters.
+    if len(body)>18000:
+        body=body[:18000]+"\n[Rezultat trunchiat pentru Telegram; datele sarcinii rămân în baza locală.]"
     chunks = [body[i:i+1800] for i in range(0, len(body), 1800)] or ["(rezultat gol)"]
     for i, chunk in enumerate(chunks):
         notify(store, key + ":" + str(i), {"chat_id": owner, "text": f"[{i+1}/{len(chunks)}] " + chunk})
