@@ -18,6 +18,8 @@ from xilon.outbox import enqueue as notify, flush
 from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, validate_upload
 
 def route(command, store):
+    if command.strip() == '/status':
+        return store.status()
     if command.startswith('/play-tracks '):
         return inspect_tracks(command.split(maxsplit=1)[1].strip())
     if command.startswith('/play-listings '):
@@ -67,10 +69,8 @@ def route(command, store):
     # Explicit owner command only; never grant write authority to model output.
     if command.startswith('/apply '):
         return apply_draft(store, command.split(maxsplit=1)[1].strip())
-    from google import genai
-    client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action, repository și package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, unsupported. Pentru pull_status include number numeric. Pentru failed_jobs include run_id numeric; pentru repair_draft include path și issue. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
-    plan = json.loads(response.text)
+    from xilon.ai import generate
+    plan = generate(command, "Clasifică cererea în JSON cu action, repository, package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, unsupported. Include number pentru pull_status, run_id pentru failed_jobs, path și issue pentru repair_draft.", "route")
     action = plan.get("action")
     if action == "status":
         return store.status()
