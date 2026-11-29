@@ -147,6 +147,7 @@ def policy_sources(store, incident_id, package):
     categories = {m["category"] for m in incident["assessment"]["matches"]}
     patterns = {
         "subscription_currency": r"billing|subscription|paywall|premium|purchase|pricing",
+        "subscription_general": r"billing|subscription|paywall|premium|purchase|pricing",
         "listing_mismatch": r"AndroidManifest|strings[.]xml|launcher|branding",
         "missing_sources": r"source|attribution|disclaimer|provider|government",
         "privacy": r"privacy|consent|permission|analytics|telemetry",
@@ -169,6 +170,22 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip() == "/play-portfolio":
+        from xilon.portfolio import inspect_portfolio
+        return inspect_portfolio(store)
+    if command.startswith("/privacy-audit "):
+        from xilon.privacy_audit import audit
+        repo=resolve(command.split(maxsplit=1)[1].strip())
+        if not repo:
+            raise ValueError("Repository neautorizat")
+        return audit(repo)
+    if command.startswith("/play-repair "):
+        from xilon.policy_repair import draft
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /play-repair INCIDENT PACHET")
+        return draft(store,parts[1],parts[2],policy_sources)
+
     if command.startswith("/listing-prepare "):
         from xilon.store_manager import prepare
         parts=command.split(maxsplit=3)
