@@ -13,15 +13,27 @@ def github_status(repository):
 def gmail_incidents():
     from google.oauth2.credentials import Credentials
     from googleapiclient.discovery import build
+    from xilon.mail_evidence import extract
     import json
     credentials = Credentials.from_authorized_user_info(json.loads(os.environ["XILON_GMAIL_CREDENTIALS"]), ["https://www.googleapis.com/auth/gmail.readonly"])
     service = build("gmail", "v1", credentials=credentials, cache_discovery=False)
-    items = service.users().messages().list(userId="me", q='{subject:"Action Required" subject:"Google Play Policies" subject:"App rejected"}', maxResults=30).execute()
+    query = 'newer_than:180d {subject:"Google Play Policies" subject:"App rejected" subject:"trader status" subject:"stato di commerciante" subject:"chiavi di firma" subject:"signing keys" subject:"SDK issues"}'
     results = []
-    for item in items.get("messages", []):
-        msg = service.users().messages().get(userId="me", id=item["id"], format="metadata", metadataHeaders=["Subject","From","Date"]).execute()
-        results.append({"id": item["id"], "headers": msg["payload"]["headers"], "snippet": msg.get("snippet","")})
-    return {"messages": results, "more": bool(items.get("nextPageToken"))}
+    token = None
+    for _ in range(4):
+        args = {"userId":"me","q":query,"maxResults":25}
+        if token:
+            args["pageToken"] = token
+        items = service.users().messages().list(**args).execute()
+        for item in items.get("messages", []):
+            msg = service.users().messages().get(userId="me", id=item["id"], format="full").execute()
+            payload = msg["payload"]
+            results.append({"id":item["id"],"headers":payload.get("headers",[]),
+                            "snippet":msg.get("snippet",""),**extract(payload)})
+        token = items.get("nextPageToken")
+        if not token:
+            break
+    return {"messages":results,"more":bool(token)}
 
 def github_inventory(repository):
     token = os.environ["XILON_GITHUB_TOKEN"]

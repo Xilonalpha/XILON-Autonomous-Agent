@@ -57,14 +57,17 @@ def scan_play_notices(store):
             continue
         subject = headers.get("subject", "")
         snippet = item.get("snippet", "")
-        assessment = classify_notice(subject, snippet)
-        packages = [p for p in os.getenv("XILON_PACKAGES", "").split(",") if p and re.search(r"(?<![\\w.])" + re.escape(p) + r"(?![\\w.])", subject + " " + snippet)]
+        body = item.get("body") or snippet
+        assessment = classify_notice(subject, body)
+        packages = [p for p in os.getenv("XILON_PACKAGES", "").split(",") if p and re.search(r"(?<![\\w.])" + re.escape(p) + r"(?![\\w.])", subject + " " + body)]
         record = {"id":item["id"], "subject":subject[:300], "packages":packages,
-                  "assessment":assessment, "state":"awaiting_console_verification"}
+                  "assessment":assessment, "attachments":item.get("attachments",[]),
+                  "evidence_partial":item.get("partial",True), "state":"awaiting_console_verification"}
         with store.db:
-            cursor = store.db.execute("INSERT OR IGNORE INTO play_incidents VALUES(?,?,?)",
+            previous = store.db.execute("SELECT id FROM play_incidents WHERE id=?", (item["id"],)).fetchone()
+            cursor = store.db.execute("INSERT INTO play_incidents VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET assessment=excluded.assessment",
                                       (item["id"], json.dumps(record, ensure_ascii=False), time.time()))
-        if cursor.rowcount:
+        if not previous:
             found.append(record)
     return {"new_incidents":found, "more":report["more"], "verified":False}
 
@@ -114,8 +117,8 @@ def monitor_play(store, owner):
             categories = ", ".join(m["category"] for m in record["assessment"]["matches"]) or "neclasificat"
             notify(store, "play-incident:"+row[0], {"chat_id":owner,
                 "text":"Notificare Google Play (neconfirmată): "+record["subject"]+
-                "\\nPachete: "+(", ".join(record["packages"]) or "neidentificate")+
-                "\\nCategorii: "+categories+"\\n/play-diagnose "+row[0]})
+                "\nPachete: "+(", ".join(record["packages"]) or "neidentificate")+
+                "\nCategorii: "+categories+"\n/play-diagnose "+row[0]})
         failures = 0
         delay = 900
     except Exception as exc:
@@ -166,6 +169,12 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip() == "/play-account":
+        from xilon.account_guard import account_report
+        return account_report(store)
+    if command.startswith("/play-plan "):
+        from xilon.account_guard import remediation_plan
+        return remediation_plan(store, command.split(maxsplit=1)[1].strip())
     if command.startswith("/play-sources "):
         parts = command.split()
         if len(parts)!=3:
@@ -310,7 +319,9 @@ def route(command, store):
         data = gmail_incidents()
         for item in data['messages']:
             subject = next((h['value'] for h in item['headers'] if h['name'].lower() == 'subject'), '')
-            item['assessment'] = classify_notice(subject, item['snippet'])
+            item['assessment'] = classify_notice(subject, item.get('body') or item['snippet'])
+            item.pop('body', None)
+            item['headers'] = [h for h in item['headers'] if h['name'].lower() in ('subject','from','date')]
         return data
     if action in ("github","inventory","failures","failed_jobs","repair_draft","pull_status"):
         if not os.getenv("XILON_GITHUB_TOKEN"):
