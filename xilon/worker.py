@@ -97,6 +97,35 @@ def play_incident_plan(store, incident_id):
     return {"incident":record,"targets":targets,
             "state":"read_only_diagnostic","release_authorized":False}
 
+def monitor_play(store, owner):
+    if not os.getenv("XILON_GMAIL_CREDENTIALS") or os.getenv("XILON_PLAY_MONITOR", "0") != "1":
+        return
+    store.db.execute("CREATE TABLE IF NOT EXISTS play_monitor (id INTEGER PRIMARY KEY, due REAL NOT NULL, failures INTEGER NOT NULL)")
+    store.db.execute("INSERT OR IGNORE INTO play_monitor VALUES(1,0,0)")
+    store.db.commit()
+    due, failures = store.db.execute("SELECT due, failures FROM play_monitor WHERE id=1").fetchone()
+    if time.time() < due:
+        return
+    try:
+        scan_play_notices(store)
+        # Replay persisted incidents into the durable, deduplicated outbox.
+        for row in store.db.execute("SELECT id, assessment FROM play_incidents ORDER BY detected").fetchall():
+            record = json.loads(row[1])
+            categories = ", ".join(m["category"] for m in record["assessment"]["matches"]) or "neclasificat"
+            notify(store, "play-incident:"+row[0], {"chat_id":owner,
+                "text":"Notificare Google Play (neconfirmată): "+record["subject"]+
+                "\\nPachete: "+(", ".join(record["packages"]) or "neidentificate")+
+                "\\nCategorii: "+categories+"\\n/play-diagnose "+row[0]})
+        failures = 0
+        delay = 900
+    except Exception as exc:
+        failures += 1
+        delay = min(21600, 300 * 2**min(failures-1, 7))
+        print("Play monitor: "+type(exc).__name__, flush=True)
+    with store.db:
+        store.db.execute("UPDATE play_monitor SET due=?, failures=? WHERE id=1",
+                         (time.time()+delay, failures))
+
 def route(command, store):
     if command.startswith("/play-diagnose "):
         return play_incident_plan(store, command.split(maxsplit=1)[1].strip())
@@ -286,6 +315,7 @@ def main():
     offset = 0
     while True:
         try:
+            monitor_play(store, owner)
             for event in tick(store):
                 queue_result(store, owner, "ci:"+event["pipeline"]+":"+event["state"], event)
             flush(store, lambda **payload: telegram("sendMessage", **payload))
