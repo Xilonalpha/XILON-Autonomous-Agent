@@ -2,6 +2,7 @@ import uuid
 import json
 from xilon.developer import Developer
 from xilon.repair import propose_repair
+from xilon.ci_logs import failed_log
 
 def initialize(store):
     store.db.execute("""CREATE TABLE IF NOT EXISTS repair_sessions (
@@ -31,6 +32,10 @@ def next_attempt(store, sid, run_id):
     evidence=dev.failed_jobs(run_id)
     if not evidence["jobs"]:
         raise ValueError("Lipsesc joburile eșuate")
+    jobs=dev.call('GET',f'/actions/runs/{run_id}/jobs',params={'per_page':100})
+    logs=[failed_log(row['repository'],j['id']) for j in jobs['jobs'] if j.get('conclusion')=='failure'] if len(evidence['jobs'])<=3 else []
+    if not logs or not any(log['matched'] for log in logs):
+        raise ValueError('Nu există fragmente de eroare disponibile')
     seen=json.loads(row["seen"])
     if run_id in seen:
         raise ValueError("Execuție deja analizată")
@@ -38,7 +43,7 @@ def next_attempt(store, sid, run_id):
         changed=store.db.execute("UPDATE repair_sessions SET attempts=attempts+1,seen=? WHERE id=? AND attempts=?",(json.dumps(seen+[run_id]),sid,row["attempts"])).rowcount
         if changed!=1:
             raise RuntimeError("Sesiune modificată concurent")
-    draft=propose_repair(row["repository"],row["path"],("Metadate CI reale, fără loguri complete: "+json.dumps(evidence,ensure_ascii=False))[:4000])
+    draft=propose_repair(row["repository"],row["path"],("Fragmente CI reale (posibil trunchiate): "+json.dumps(logs,ensure_ascii=False))[:4000])
     draft["session"]=sid
     draft["attempt"]=row["attempts"]+1
     draft["run_id"]=run_id
