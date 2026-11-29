@@ -48,6 +48,27 @@ def cooldown(provider, seconds, reason):
     with closing(connect()) as db, db:
         db.execute("INSERT INTO ai_cooldown VALUES(?,?,?) ON CONFLICT(provider) DO UPDATE SET until_ts=excluded.until_ts,reason=excluded.reason",(provider,int(time.time())+seconds,reason))
 
+class AIUnavailable(RuntimeError):
+    pass
+
+def provider_status():
+    from contextlib import closing
+    now = int(time.time())
+    active = set(eligible())
+    result = []
+    with closing(connect()) as db:
+        for name in PROVIDERS:
+            count, tokens = db.execute("SELECT count(*),coalesce(sum(tokens),0) FROM ai_usage WHERE provider=? AND ts>=?", (name,now-86400)).fetchone()
+            row = db.execute("SELECT until_ts,reason FROM ai_cooldown WHERE provider=?", (name,)).fetchone()
+            prefix = "XILON_"+name.upper()+"_"
+            result.append({"provider":name,"enabled":name in active,
+                "requests_24h":count,"reserved_tokens_24h":tokens,
+                "request_limit":int(os.getenv(prefix+"DAILY_REQUESTS","100")),
+                "token_limit":int(os.getenv(prefix+"DAILY_TOKENS","50000")),
+                "cooldown_seconds":max(0,row[0]-now) if row else 0,
+                "last_error":row[1] if row else None})
+    return {"providers":result,"paid_fallback":False,"usage_type":"local conservative reservations"}
+
 def generate(prompt, system="", task="route"):
     for provider in eligible():
         url, default = PROVIDERS[provider]
@@ -75,4 +96,4 @@ def generate(prompt, system="", task="route"):
                 return data
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError):
             cooldown(provider,60,"request_or_response_error")
-    raise RuntimeError("AI unavailable or free quota exhausted; no paid fallback")
+    raise AIUnavailable("AI unavailable or free quota exhausted; no paid fallback")
