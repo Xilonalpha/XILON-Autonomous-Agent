@@ -170,6 +170,16 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/remediation-queue":
+        from xilon.remediation_queue import candidates
+        return candidates(store,play_project)
+    if command.startswith("/remediation-start "):
+        from xilon.remediation_queue import launch_candidate
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /remediation-start INCIDENT PACHET")
+        return launch_candidate(store,parts[1],parts[2],play_project)
+
     if command.strip()=="/project-audit":
         from xilon.portfolio_diagnostics import audit
         return audit()

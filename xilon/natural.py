@@ -17,7 +17,7 @@ def resolve_command(text):
         "verifica operatiunile incerte":"/reconciliation",
         "verifica configurarea":"/readiness",
     }
-    aliases.update({"auditeaza toate proiectele":"/project-audit","arata proiectele":"/projects","verifica incidentele":"/triage","verifica starea ai":"/ai-status"})
+    aliases.update({"auditeaza toate proiectele":"/project-audit","arata proiectele":"/projects","verifica incidentele":"/triage","arata coada de remedieri":"/remediation-queue","verifica starea ai":"/ai-status"})
     from xilon.context import resolve
     for pattern,command in (
         (r"verifica proiectul ([a-z0-9_./-]+)","/github"),
