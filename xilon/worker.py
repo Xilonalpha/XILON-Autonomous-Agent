@@ -41,6 +41,9 @@ def diagnostic_repair(repository, run_id=None):
     return {"message":"Nu există o eroare recentă cu surse verificate pe commitul curent al ramurii principale. Nu generez corecții fără dovezi."}
 
 def route(command, store):
+    if command.startswith("/retry-evidence "):
+        from xilon.selfrepair import pipeline_retry_evidence
+        return pipeline_retry_evidence(store, command.split(maxsplit=1)[1].strip())
     if command.strip() == "/ai-status":
         from xilon.ai import provider_status
         return provider_status()
@@ -234,7 +237,7 @@ def main():
                         remember(store, job["command"], result)
                 except AIUnavailable:
                     # Only replay commands whose AI stage precedes external writes.
-                    if job["command"].startswith(("/repair-next ", "/pipeline-start ", "/apply ", "/batch-apply ")):
+                    if job["command"].startswith(("/repair-next ", "/pipeline-start ", "/apply ", "/batch-apply ", "/build ")):
                         result = {"message":"AI indisponibil; verifică starea înainte de reluare."}
                         store.finish(job["id"], result, failed=True)
                     else:
