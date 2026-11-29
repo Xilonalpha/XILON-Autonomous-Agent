@@ -72,7 +72,8 @@ def route(command, store):
     if command.startswith('/apply '):
         return apply_draft(store, command.split(maxsplit=1)[1].strip())
     from xilon.ai import generate
-    plan = generate(command, "Clasifică cererea în JSON cu action, repository, package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, conversation, unsupported. Pentru conversation include message cu răspuns natural în română, fără a pretinde executarea unor acțiuni. Include number pentru pull_status, run_id pentru failed_jobs, path și issue pentru repair_draft.", "route")
+    capabilities = "Identitatea ta este XILON Autonomous Agent, asistent pentru aplicații Android și Google Play. Modelul AI este o componentă, nu identitatea ta. Marketingul automat nu este activ. GitHub, Gmail și Play necesită configurare. Întrebările despre capacități sunt conversation, nu execuție. Nu inventa rezultate. "
+    plan = generate(command, capabilities + "Clasifică cererea în JSON cu action, repository, package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, conversation, unsupported. Pentru conversation include message cu răspuns natural în română, fără a pretinde executarea unor acțiuni. Include number pentru pull_status, run_id pentru failed_jobs, path și issue pentru repair_draft.", "route")
     action = plan.get("action")
     if action == "conversation" and isinstance(plan.get("message"), str):
         return {"message": plan["message"][:3500]}
@@ -84,6 +85,11 @@ def route(command, store):
             subject = next((h['value'] for h in item['headers'] if h['name'].lower() == 'subject'), '')
             item['assessment'] = classify_notice(subject, item['snippet'])
         return data
+    if action in ("github","inventory","failures","failed_jobs","repair_draft","pull_status"):
+        if not os.getenv("XILON_GITHUB_TOKEN"):
+            return {"message":"GitHub nu este conectat încă. Configurează XILON_GITHUB_TOKEN pe server."}
+        if not plan.get("repository"):
+            return {"message":"Ce repository dorești să verific? Indică owner/repo."}
     if action == "github":
         return github_status(plan.get("repository",""))
     if action == "inventory":
@@ -98,7 +104,7 @@ def route(command, store):
         return propose_repair(plan.get("repository", ""), plan.get("path", ""), plan.get("issue", command))
     if action == "pull_status":
         return pull_status(plan.get("repository", ""), plan.get("number"))
-    return {"status":"unsupported","message":"Acțiunea nu este implementată sau autorizată."}
+    return {"message":"Nu am identificat o acțiune disponibilă. Spune-mi ce proiect și ce operațiune dorești."}
 
 def telegram(method, **payload):
     response = requests.post("https://api.telegram.org/bot" + os.environ["TELEGRAM_BOT_TOKEN"] + "/" + method, json=payload, timeout=40)
@@ -119,7 +125,7 @@ def main():
             for event in tick(store):
                 notify(store, "ci:"+event["pipeline"]+":"+event["state"], {"chat_id":owner,"text":json.dumps(event, ensure_ascii=False)[:3900]})
             flush(store, lambda **payload: telegram("sendMessage", **payload))
-            updates = telegram("getUpdates", offset=offset, timeout=20, allowed_updates=["message"])
+            updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:
                 msg = update.get("message", {})
                 if msg.get("chat", {}).get("id") == owner and msg.get("from", {}).get("id") == owner and msg.get("text"):
@@ -131,7 +137,7 @@ def main():
                     result = route(job["command"], store)
                     store.finish(job["id"], result)
                 except Exception as exc:
-                    result = {"error": type(exc).__name__}
+                    result = {"error": type(exc).__name__, "message": "Operațiunea a eșuat. Verifică configurarea și permisiunile pe server."}
                     store.finish(job["id"], result, failed=True)
                 notify(store, "job:"+job["id"], {"chat_id":owner,"text":(result["message"] if set(result)=={"message"} and isinstance(result["message"],str) else "Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
         except Exception as exc:
