@@ -48,3 +48,32 @@ def next_attempt(store, sid, run_id):
     draft["attempt"]=row["attempts"]+1
     draft["run_id"]=run_id
     return draft
+
+def pipeline_retry_evidence(store, pipeline_id):
+    """Collect evidence only from the exact failed repair commit."""
+    from xilon.pipeline import init
+    init(store)
+    row = store.db.execute("SELECT * FROM pipelines WHERE id=?", (pipeline_id,)).fetchone()
+    if not row or row["state"] != "ci_failed":
+        raise ValueError("Pipeline fără eșec finalizat")
+    evidence = json.loads(row["evidence"])
+    observation = evidence.get("observation", {})
+    run_id = observation.get("id")
+    if type(run_id) is not int or run_id <= 0:
+        raise ValueError("Execuție invalidă")
+    dev = Developer(row["repository"])
+    run = dev.call("GET", f"/actions/runs/{run_id}")
+    if (run.get("head_sha") != evidence["commit"] or
+        run.get("head_branch") != evidence["branch"] or
+        run.get("event") != "workflow_dispatch" or
+        run.get("status") != "completed" or run.get("conclusion") != "failure"):
+        raise ValueError("Execuția nu corespunde pipeline-ului")
+    data = dev.call("GET", f"/actions/runs/{run_id}/jobs", params={"per_page":100})
+    jobs = [j for j in data["jobs"] if j.get("conclusion") == "failure"]
+    logs = [failed_log(row["repository"], j["id"]) for j in jobs[:3]]
+    if not any(log["matched"] for log in logs):
+        raise ValueError("Nu există erori verificabile")
+    return {"repository":row["repository"], "pipeline":pipeline_id,
+            "run_id":run_id, "commit":evidence["commit"], "branch":evidence["branch"],
+            "logs":logs, "partial":len(jobs)>3 or data.get("total_count",0)>100,
+            "state":"retry_evidence_ready", "release_authorized":False}
