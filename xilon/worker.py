@@ -40,6 +40,24 @@ def diagnostic_repair(repository, run_id=None):
     return {"message":"Nu există o eroare recentă cu surse verificate pe commitul curent al ramurii principale. Nu generez corecții fără dovezi."}
 
 def route(command, store):
+    if command.startswith("/auto-repair "):
+        import re
+        parts = command.split()
+        if len(parts) != 3:
+            return {"message":"Utilizare: /auto-repair proiect workflow.yml"}
+        repo = resolve(parts[1])
+        workflow = parts[2]
+        if not repo or not re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml", workflow) or repo+":"+workflow not in os.getenv("XILON_WORKFLOWS","").split(","):
+            return {"message":"Proiect sau workflow neautorizat."}
+        draft = diagnostic_repair(repo)
+        if draft.get("state") != "batch_draft_unverified":
+            return draft
+        draft_id = store.enqueue("Internal diagnostic draft for " + repo)
+        # Claim this specific internal record, never an unrelated queued request.
+        with store.db:
+            store.db.execute("UPDATE jobs SET state='running' WHERE id=? AND state='queued'", (draft_id,))
+        store.finish(draft_id, draft)
+        return launch(store, draft_id, workflow)
     if command.startswith("/diagnose-repair "):
         parts = command.split()
         if len(parts) not in (2,3) or (len(parts)==3 and not parts[2].isdigit()):
