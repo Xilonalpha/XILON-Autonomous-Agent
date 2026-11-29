@@ -21,7 +21,11 @@ def temporary_edit(package):
     try:
         yield edits,edit
     finally:
-        edits.delete(packageName=package,editId=edit).execute()
+        try:
+            edits.delete(packageName=package,editId=edit).execute()
+        except Exception as exc:
+            if getattr(getattr(exc,"resp",None),"status",None) not in (404,410):
+                raise
 
 def inspect_tracks(package):
     with temporary_edit(package) as (edits,edit):

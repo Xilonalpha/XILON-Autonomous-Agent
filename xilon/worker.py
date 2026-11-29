@@ -169,6 +169,19 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/listing-prepare "):
+        from xilon.store_manager import prepare
+        parts=command.split(maxsplit=3)
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /listing-prepare PACHET LIMBA JSON")
+        return prepare(store,parts[1],parts[2],json.loads(parts[3]))
+    if command.startswith(("/listing-validate ","/listing-submit ")):
+        from xilon.store_manager import execute
+        return execute(store,command.split(maxsplit=1)[1].strip(),commit=command.startswith("/listing-submit "))
+    if command.startswith("/billing-audit "):
+        from xilon.billing_audit import audit
+        return audit(command.split(maxsplit=1)[1].strip())
+
     if command.strip() == "/play-account":
         from xilon.account_guard import account_report
         return account_report(store)
@@ -390,7 +403,7 @@ def main():
                         remember(store, job["command"], result)
                 except AIUnavailable:
                     # Only replay commands whose AI stage precedes external writes.
-                    if job["command"].startswith(("/repair-next ", "/pipeline-start ", "/apply ", "/batch-apply ", "/build ")):
+                    if job["command"].startswith(("/repair-next ", "/pipeline-start ", "/apply ", "/batch-apply ", "/build ", "/listing-submit ", "/listing-validate ")):
                         result = {"message":"AI indisponibil; verifică starea înainte de reluare."}
                         store.finish(job["id"], result, failed=True)
                     else:
