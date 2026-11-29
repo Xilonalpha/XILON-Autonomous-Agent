@@ -20,12 +20,13 @@ sudo systemctl is-active --quiet "$service"
 stage="$(mktemp -d)"
 cleanup() { git -C "$root" worktree remove --force "$stage/source" 2>/dev/null || true; rm -rf -- "$stage"; }
 trap cleanup EXIT
+mkdir -p "$stage/test-home/backups" "$stage/test-home/artifacts" "$stage/test-home/media" "$stage/test-tmp"
 git worktree add --detach "$stage/source" "$candidate"
 next="$root/.venv-candidate-$candidate"
 [[ ! -e "$next" ]]
 python3 -m venv "$next"
 "$next/bin/python" -m pip install -r "$stage/source/requirements-core.txt"
-(cd "$stage/source"; "$next/bin/python" -m compileall -q xilon tests; "$next/bin/python" -m unittest discover -s tests -v)
+(cd "$stage/source"; "$next/bin/python" -m compileall -q xilon tests; env -i PATH=/usr/bin:/bin HOME="$stage/test-home" TMPDIR="$stage/test-tmp" XILON_DB="$stage/test-home/test.sqlite" XILON_BACKUP_DIR="$stage/test-home/backups" XILON_ARTIFACT_DIR="$stage/test-home/artifacts" XILON_MEDIA_DIR="$stage/test-home/media" "$next/bin/python" -m unittest discover -s tests -v)
 previous="$root/.venv-previous-$(date +%s)"
 [[ ! -e "$previous" ]]
 [[ "$(git rev-parse HEAD)" == "$old" ]]

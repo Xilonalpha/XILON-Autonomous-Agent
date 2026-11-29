@@ -9,10 +9,11 @@ stage="$(mktemp -d)"
 root="$PWD"
 cleanup() { git -C "$root" worktree remove --force "$stage/source" 2>/dev/null || true; rm -rf -- "$stage"; }
 trap cleanup EXIT
+mkdir -p "$stage/test-home/backups" "$stage/test-home/artifacts" "$stage/test-home/media" "$stage/test-tmp"
 git worktree add --detach "$stage/source" "$candidate"
 python3 -m venv "$stage/venv"
 "$stage/venv/bin/python" -m pip install -r "$stage/source/requirements-core.txt"
 cd "$stage/source"
 "$stage/venv/bin/python" -m compileall -q xilon tests
-"$stage/venv/bin/python" -m unittest discover -s tests -v
+env -i PATH=/usr/bin:/bin HOME="$stage/test-home" TMPDIR="$stage/test-tmp" XILON_DB="$stage/test-home/test.sqlite" XILON_BACKUP_DIR="$stage/test-home/backups" XILON_ARTIFACT_DIR="$stage/test-home/artifacts" XILON_MEDIA_DIR="$stage/test-home/media" "$stage/venv/bin/python" -m unittest discover -s tests -v
 printf 'Candidate tested: %s\nRunning service unchanged.\n' "$candidate"
