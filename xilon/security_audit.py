@@ -27,13 +27,25 @@ def audit(env=None):
     for repo in repos:
         if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+",repo):
             issue("invalid_repository","XILON_REPOSITORIES")
-    for package,repo in mapping("XILON_PACKAGE_REPOSITORIES").items():
+    package_repos=mapping("XILON_PACKAGE_REPOSITORIES")
+    for package,repo in package_repos.items():
         if package not in packages or not isinstance(repo,str) or repo not in repos:
             issue("unapproved_mapping","XILON_PACKAGE_REPOSITORIES")
     for entry in workflows:
         repo,sep,workflow=entry.partition(":")
         if not sep or repo not in repos or not re.fullmatch(r"[A-Za-z0-9_.-]+\.ya?ml",workflow):
             issue("invalid_workflow","XILON_WORKFLOWS")
+    for package,target in mapping("XILON_REMEDIATION_TARGETS").items():
+        repo=package_repos.get(package)
+        if (package not in packages or not isinstance(repo,str) or not isinstance(target,dict)
+                or not isinstance(target.get("workflow"),str)
+                or repo+":"+target["workflow"] not in workflows
+                or not isinstance(target.get("artifact"),str)
+                or not target["artifact"].strip() or len(target["artifact"])>200):
+            issue("invalid_remediation_target","XILON_REMEDIATION_TARGETS")
+    for package in packages:
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+",package):
+            issue("invalid_package","XILON_PACKAGES")
     if values("XILON_PRODUCTION_DRAFT_PACKAGES")-packages:
         issue("unapproved_package","XILON_PRODUCTION_DRAFT_PACKAGES")
     for provider in PROVIDERS:
