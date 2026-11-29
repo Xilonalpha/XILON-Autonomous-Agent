@@ -32,4 +32,8 @@ def analyze(store,incident,index):
     fields=("visible_text","observations","uncertainties","suggested_checks")
     if not isinstance(result,dict) or any(not isinstance(result.get(k),list) or len(result[k])>30 or any(not isinstance(v,str) or len(v)>1000 for v in result[k]) for k in fields):
         raise ValueError("Rezultat vizual invalid")
-    return {**evidence,"model":model,"observations_unverified":{k:result[k] for k in fields},"policy_verified":False,"release_authorized":False}
+    report={**evidence,"model":model,"observations_unverified":{k:result[k] for k in fields},"policy_verified":False,"release_authorized":False}
+
+    from xilon.evidence_links import save
+    save(store,report)
+    return report

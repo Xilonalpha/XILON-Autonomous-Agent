@@ -170,6 +170,13 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/vision-correlate "):
+        from xilon.evidence_links import correlate
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /vision-correlate INCIDENT PACHET")
+        return correlate(store,parts[1],parts[2],policy_sources)
+
     if command.startswith("/vision-analyze "):
         from xilon.vision import analyze
         parts=command.split()
