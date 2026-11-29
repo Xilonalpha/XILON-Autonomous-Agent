@@ -12,8 +12,16 @@ from xilon.ci import dispatch, runs
 from xilon.selfrepair import start, next_attempt
 from xilon.batch_repair import propose as batch_propose, apply as batch_apply
 from xilon.compliance import classify_notice
+from xilon.pipeline import launch, inspect
 
 def route(command, store):
+    if command.startswith('/pipeline-start '):
+        parts = command.split()
+        if len(parts) != 3:
+            raise ValueError('Utilizare: /pipeline-start job_id workflow.yml')
+        return launch(store, parts[1], parts[2])
+    if command.startswith('/pipeline-status '):
+        return inspect(store, command.split(maxsplit=1)[1].strip())
     if command.startswith('/batch-apply '):
         return batch_apply(store, command.split(maxsplit=1)[1].strip())
     if command.startswith('/batch-repair '):
