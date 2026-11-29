@@ -68,7 +68,7 @@ def tick(store,discovery):
                 save(store,key,p,"waiting_ci",60)
             elif state=="waiting_ci":
                 result=inspect(store,p["pipeline"])
-                if result.get("manual_reconciliation"):
+                if result.get("manual_reconciliation") or result["state"] in ("reconciliation_required","manual_reconciliation"):
                     raise ValueError("Pipeline necesită reconciliere")
                 if result["state"]=="ci_passed":
                     data=inventory(store,p["pipeline"])
@@ -78,14 +78,18 @@ def tick(store,discovery):
                     save(store,key,p,"downloading")
                     p["artifact"]=download(store,p["pipeline"],matches[0]["id"])
                     save(store,key,p,"artifact_ready")
-                else:
+                elif result["state"] in ("waiting_ci","ci_failed"):
                     retry=store.db.execute("SELECT state FROM retry_control WHERE id=?",(p["pipeline"],)).fetchone()
                     if result["state"]=="ci_failed" and (not retry or retry[0]!="enabled"):
                         raise ValueError("Autocorecție oprită")
                     save(store,key,p,"waiting_ci",120)
+                else:
+                    raise ValueError("Stare pipeline neașteptată")
             elif state=="artifact_ready":
                 save(store,key,p,"validating")
                 p["validation"]=validate(store,p["package"],p["artifact"]["filename"])
+                if (p["validation"].get("state")!="temporary_edit_validated" or p["validation"].get("signature_verified") is not True or p["validation"].get("pipeline")!=p["pipeline"] or p["validation"].get("sha256")!=p["artifact"]["sha256"] or not p["validation"].get("version_code")):
+                    raise ValueError("Dovezi de validare incomplete")
                 save(store,key,p,"validated")
                 events.append({"id":key,"state":"validated","publication_authorized":False,"validation":p["validation"]})
         except AIUnavailable:
