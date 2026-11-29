@@ -40,6 +40,9 @@ def diagnostic_repair(repository, run_id=None):
     return {"message":"Nu există o eroare recentă cu surse verificate pe commitul curent al ramurii principale. Nu generez corecții fără dovezi."}
 
 def route(command, store):
+    if command.strip() == "/ai-status":
+        from xilon.ai import provider_status
+        return provider_status()
     if command.startswith("/auto-repair "):
         import re
         parts = command.split()
