@@ -43,6 +43,9 @@ previous="$root/.venv-previous-$(date +%s)"
 [[ ! -e "$previous" ]]
 [[ "$(git rev-parse HEAD)" == "$old" ]]
 [[ -z "$(git status --porcelain --untracked-files=no)" ]]
+live_pid="$(sudo systemctl show -p MainPID --value "$service")"
+(cd "$stage/source"; "$next/bin/python" -m xilon.live_database_check "$live_pid")
+[[ "$live_pid" == "$(sudo systemctl show -p MainPID --value "$service")" ]]
 keep_candidate=1
 sudo systemctl stop "$service"
 if ! (cd "$stage/source"; "$next/bin/python" -m xilon.update_backup); then
