@@ -24,5 +24,9 @@ def check(store,package,filename):
 
 def validate(store,package,filename):
     evidence=check(store,package,filename)
+    from xilon.signature import verify
+    signature=verify(package,filename)
+    if signature["sha256"]!=evidence["sha256"]:
+        raise ValueError("Artefact schimbat")
     result=validate_upload(package,filename,evidence["sha256"])
-    return {**evidence,**result,"release_authorized":False}
+    return {**evidence,**signature,**result,"release_authorized":False}

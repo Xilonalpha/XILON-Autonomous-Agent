@@ -26,7 +26,7 @@ def readiness():
 def dashboard(store):
     tables={r[0] for r in store.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     counts={}
-    for table in ("jobs","pipelines","publication_plans","campaigns","social_schedule","retry_control"):
+    for table in ("jobs","pipelines","publication_plans","campaigns","social_schedule","retry_control","remediation_flows"):
         if table in tables:
             counts[table]={r[0]:r[1] for r in store.db.execute("SELECT state,count(*) FROM "+table+" GROUP BY state")}
     return {"configuration":readiness(),"counts":counts,"incident_count":store.db.execute("SELECT count(*) FROM play_incidents").fetchone()[0] if "play_incidents" in tables else 0}

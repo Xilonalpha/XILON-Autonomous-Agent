@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/reconciliation":
+        from xilon.recovery import report
+        return report(store)
+
     if command.startswith("/remediate-flow "):
         from xilon.remediation_flow import start as flow_start
         parts=command.split()
@@ -512,7 +516,12 @@ def queue_result(store, owner, key, result):
 def main():
     store = Store(os.environ.get("XILON_DB","xilon.sqlite"))
     store.recover()
+    from xilon.recovery import recover
+    recovered=recover(store)
     owner = int(os.environ["TELEGRAM_CHAT_ID"])
+    if recovered:
+        import uuid
+        queue_result(store,owner,"recovery:"+uuid.uuid4().hex,{"reconciliation_required":recovered})
     offset = 0
     while True:
         try:

@@ -27,7 +27,7 @@ def start(store,incident,package,workflow,artifact_name,project):
         raise ValueError("Nume artefact invalid")
     init(store)
     key=uuid.uuid4().hex
-    payload={"incident":incident,"package":package,"workflow":workflow,"artifact_name":artifact_name,"repository":repo}
+    payload={"created":time.time(),"incident":incident,"package":package,"workflow":workflow,"artifact_name":artifact_name,"repository":repo}
     with store.db:
         store.db.execute("INSERT INTO remediation_flows VALUES(?,?,'queued',?)",(key,json.dumps(payload),time.time()))
     return {"id":key,"state":"queued","publication_authorized":False}
@@ -46,6 +46,8 @@ def tick(store,discovery):
         p=json.loads(row["payload"])
         state=row["state"]
         try:
+            if time.time()-p.get("created",row["due"])>7*86400:
+                raise ValueError("Flux expirat")
             if state=="queued":
                 proposal=draft(store,p["incident"],p["package"],discovery)
                 if proposal["repository"]!=p["repository"]:
@@ -61,6 +63,8 @@ def tick(store,discovery):
                 save(store,key,p,"waiting_ci",60)
             elif state=="waiting_ci":
                 result=inspect(store,p["pipeline"])
+                if result.get("manual_reconciliation"):
+                    raise ValueError("Pipeline necesită reconciliere")
                 if result["state"]=="ci_passed":
                     data=inventory(store,p["pipeline"])
                     matches=[a for a in data["artifacts"] if a["name"]==p["artifact_name"] and not a["expired"]]
