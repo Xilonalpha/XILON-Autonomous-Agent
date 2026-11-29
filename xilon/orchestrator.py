@@ -5,7 +5,7 @@ import shutil
 from xilon.ai import provider_status
 
 SERVICES={
-    "reddit":("XILON_REDDIT_TOKEN","XILON_REDDIT_SUBREDDIT"),
+    "reddit":("XILON_REDDIT_TOKEN","XILON_REDDIT_SUBREDDIT","XILON_REDDIT_USER_AGENT"),
     "instagram":("XILON_INSTAGRAM_ACCOUNT","XILON_INSTAGRAM_TOKEN","XILON_META_API_VERSION","XILON_MEDIA_PUBLIC_ORIGIN"),
     "youtube":("XILON_YOUTUBE_CREDENTIALS",),
     "tiktok":("XILON_TIKTOK_TOKEN",),
@@ -27,7 +27,8 @@ def readiness():
     result["media"]={"configured":bool(os.getenv("XILON_MEDIA_DIR")),"missing_tools":[t for t in ("ffmpeg","ffprobe") if not shutil.which(t)],"connection_verified":False}
     result["release"]["missing_tools"]=[t for t in ("jarsigner","keytool") if not shutil.which(t)]
     from xilon.security_audit import audit
-    return {"security":audit(),"services":result,"ai":provider_status(),"production_release_enabled":False,"production_draft_packages_configured":bool(os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES"))}
+    from xilon.preflight import inspect
+    return {"local_preflight":inspect(),"security":audit(),"services":result,"ai":provider_status(),"production_release_enabled":False,"production_draft_packages_configured":bool(os.getenv("XILON_PRODUCTION_DRAFT_PACKAGES"))}
 
 def dashboard(store):
     tables={r[0] for r in store.db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
