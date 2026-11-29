@@ -14,7 +14,7 @@ class Developer:
     def call(self, method, path, **kwargs):
         r = requests.request(method, self.base + path, headers=self.headers, timeout=30, **kwargs)
         r.raise_for_status()
-        return r.json()
+        return r.json() if r.content else {}
 
     def read(self, path, ref=None):
         if not isinstance(path, str) or not path or any(p in ("", ".", "..") for p in path.split("/")):
