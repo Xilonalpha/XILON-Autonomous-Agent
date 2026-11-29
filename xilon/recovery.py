@@ -2,6 +2,8 @@
 import json
 
 RULES={
+    "release_handoffs":("preparing","validating"),
+    "lifecycle_campaigns":("preparing",),
     "media_uploads":("executing",),
     "remediation_flows":("launching","downloading","validating"),
     "publication_plans":("executing",),
@@ -31,6 +33,6 @@ def report(store):
     for table in RULES:
         if table not in tables:
             continue
-        columns="campaign,platform,state" if table=="social_posts" else "id,state"
+        columns={"social_posts":"campaign,platform,state","release_handoffs":"remediation,plan,state","lifecycle_campaigns":"release_id,campaign,state"}.get(table,"id,state")
         result[table]=[dict(r) for r in store.db.execute("SELECT "+columns+" FROM "+table+" WHERE state IN ('reconciliation_required','manual_reconciliation') LIMIT 50")]
     return result

@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/handoff-reconcile "):
+        from xilon.release_handoff import reconcile_validated
+        return reconcile_validated(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/release-campaign "):
         from xilon.lifecycle import prepare_campaign
         parts=command.split()

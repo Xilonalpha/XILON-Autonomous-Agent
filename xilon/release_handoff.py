@@ -41,3 +41,22 @@ def validate_draft(store,key,track):
             store.db.execute("UPDATE release_handoffs SET state='reconciliation_required',updated=? WHERE remediation=?",(time.time(),key))
         raise
     return inspect(store,key)
+
+
+def reconcile_validated(store,key):
+    """Recover only a known linked, locally validated publication plan."""
+    result=inspect(store,key)
+    if result["state"]!="reconciliation_required" or not result.get("plan"):
+        raise ValueError("Transfer fără dovadă suficientă")
+    publication=result["publication"]
+    from xilon.remediation_flow import status as flow_status
+    flow=flow_status(store,key)
+    if (flow["state"]!="validated" or publication["state"]!="validated"
+        or publication["package"]!=flow["package"]
+        or publication["filename"]!=flow["artifact"]["filename"]
+        or publication["track"]!=result["track"]):
+        raise ValueError("Dovezi incompatibile")
+    with store.db:
+        if store.db.execute("UPDATE release_handoffs SET state='validated',updated=? WHERE remediation=? AND state='reconciliation_required' AND plan=?",(time.time(),key,result["plan"])).rowcount!=1:
+            raise ValueError("Stare schimbată")
+    return inspect(store,key)
