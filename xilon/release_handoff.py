@@ -1,0 +1,43 @@
+"""Durable owner-triggered handoff to a validated, unsubmitted Play draft."""
+import json
+import time
+from xilon.remediation_release import prepare_release
+from xilon.publisher import execute,status
+
+def init(store):
+    store.db.execute("""CREATE TABLE IF NOT EXISTS release_handoffs (
+        remediation TEXT PRIMARY KEY, track TEXT NOT NULL, plan TEXT,
+        state TEXT NOT NULL, updated REAL NOT NULL)""")
+    store.db.commit()
+
+def inspect(store,key):
+    init(store)
+    row=store.db.execute("SELECT * FROM release_handoffs WHERE remediation=?",(key,)).fetchone()
+    if not row:
+        raise ValueError("Transfer absent")
+    result=dict(row)
+    if result["plan"]:
+        result["publication"]=status(store,result["plan"])
+    result["publication_authorized"]=False
+    return result
+
+def validate_draft(store,key,track):
+    init(store)
+    with store.db:
+        if store.db.execute("INSERT OR IGNORE INTO release_handoffs VALUES(?,?,NULL,'preparing',?)",(key,track,time.time())).rowcount!=1:
+            raise ValueError("Transfer existent; verifică starea")
+    try:
+        result=prepare_release(store,key,track)
+        plan=result["publication_plan"]["id"]
+        with store.db:
+            store.db.execute("UPDATE release_handoffs SET plan=?,state='validating',updated=? WHERE remediation=?",(plan,time.time(),key))
+        validated=execute(store,plan,submit=False)
+        if validated["state"]!="validated":
+            raise ValueError("Validare incompletă")
+        with store.db:
+            store.db.execute("UPDATE release_handoffs SET state='validated',updated=? WHERE remediation=?",(time.time(),key))
+    except Exception:
+        with store.db:
+            store.db.execute("UPDATE release_handoffs SET state='reconciliation_required',updated=? WHERE remediation=?",(time.time(),key))
+        raise
+    return inspect(store,key)

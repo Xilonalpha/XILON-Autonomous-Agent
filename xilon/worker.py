@@ -170,6 +170,16 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/handoff-validate "):
+        from xilon.release_handoff import validate_draft
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /handoff-validate REMEDIERE TRACK")
+        return validate_draft(store,parts[1],parts[2])
+    if command.startswith("/handoff-status "):
+        from xilon.release_handoff import inspect
+        return inspect(store,command.split(maxsplit=1)[1].strip())
+
     if command.strip()=="/remediation-queue":
         from xilon.remediation_queue import candidates
         return candidates(store,play_project)
