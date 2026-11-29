@@ -170,6 +170,16 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/remediate-flow "):
+        from xilon.remediation_flow import start as flow_start
+        parts=command.split()
+        if len(parts)!=5:
+            raise ValueError("Utilizare: /remediate-flow INCIDENT PACHET WORKFLOW ARTEFACT")
+        return flow_start(store,*parts[1:],play_project)
+    if command.startswith("/remediate-status "):
+        from xilon.remediation_flow import status as flow_status
+        return flow_status(store,command.split(maxsplit=1)[1].strip())
+
     if command.strip() in ("/readiness","/dashboard","/triage"):
         from xilon.orchestrator import readiness,dashboard,triage
         return readiness() if command.strip()=="/readiness" else dashboard(store) if command.strip()=="/dashboard" else triage(store)
@@ -521,6 +531,9 @@ def main():
                 from xilon.scheduler import tick as social_tick
                 for event in social_tick(store):
                     queue_result(store,owner,"social:"+event["id"],event)
+            from xilon.remediation_flow import tick as flow_tick
+            for event in flow_tick(store,policy_sources):
+                queue_result(store,owner,"flow:"+event["id"]+":"+event["state"],event)
             flush(store, lambda **payload: telegram("sendMessage", **payload))
             updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:
