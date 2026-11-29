@@ -80,9 +80,10 @@ def tick(store,discovery):
                     p["artifact"]=download(store,p["pipeline"],matches[0]["id"])
                     save(store,key,p,"artifact_ready")
                 elif result["state"] in ("waiting_ci","ci_failed"):
-                    retry=store.db.execute("SELECT state FROM retry_control WHERE id=?",(p["pipeline"],)).fetchone()
-                    if result["state"]=="ci_failed" and (not retry or retry[0]!="enabled"):
-                        raise ValueError("Autocorecție oprită")
+                    if result["state"]=="ci_failed":
+                        retry=store.db.execute("SELECT state FROM retry_control WHERE id=?",(p["pipeline"],)).fetchone()
+                        if not retry or retry[0]!="enabled":
+                            raise ValueError("Autocorecție oprită")
                     save(store,key,p,"waiting_ci",120)
                 else:
                     raise ValueError("Stare pipeline neașteptată")
