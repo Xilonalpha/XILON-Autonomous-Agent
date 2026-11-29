@@ -7,14 +7,20 @@ from xilon.developer import Developer
 def allowed(path):
     return isinstance(path,str) and bool(re.fullmatch(r"(?:app/src/|src/)[A-Za-z0-9_./-]+\.(?:kt|java)",path)) and all(p not in ("",".","..") for p in path.split("/"))
 
-def propose(repository, paths, issue):
+def propose(repository, paths, issue, *, branch=None, expected_head=None):
     if not 1<=len(paths)<=5 or len(set(paths))!=len(paths) or not all(allowed(p) for p in paths):
         raise ValueError("Maximum cinci surse Kotlin/Java distincte")
     if not issue.strip() or len(issue)>4000:
         raise ValueError("Descriere invalidă")
     dev=Developer(repository)
     base=dev.call("GET","")["default_branch"]
+    if branch is not None:
+        if not re.fullmatch(r"xilon/repair-[a-f0-9]{32}",branch) or not expected_head:
+            raise ValueError("Ramură de autocorecție invalidă")
+        base=branch
     head=dev.call("GET","/git/ref/heads/"+quote(base,safe="/"))["object"]["sha"]
+    if expected_head is not None and head != expected_head:
+        raise ValueError("Commitul analizat nu mai este actual")
     sources=[dev.read(p,head) for p in paths]
     if sum(len(s["content"]) for s in sources)>120000:
         raise ValueError("Context prea mare")
