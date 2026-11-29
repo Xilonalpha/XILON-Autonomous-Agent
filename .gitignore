@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+*.sqlite*
+*.db
+.venv/
+post_image.png
+credentials.json
+token.json
