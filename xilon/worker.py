@@ -619,12 +619,17 @@ def main():
             if os.getenv("XILON_SOCIAL_SCHEDULER")=="1":
                 run(store,"social",social_cycle)
             run(store,"remediation",flow_cycle)
+            from xilon.job_delivery import reconcile
+            run(store,"job_delivery",lambda: reconcile(store,owner,queue_result))
             run(store,"outbox",lambda: flush(store,lambda **payload: telegram("sendMessage",**payload)))
             updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:
                 msg = update.get("message", {})
                 if msg.get("chat", {}).get("id") == owner and msg.get("from", {}).get("id") == owner and msg.get("text"):
-                    store.enqueue(msg["text"], str(update["update_id"]))
+                    if len(msg["text"])<=4000 and msg["text"].strip():
+                        store.enqueue(msg["text"], str(update["update_id"]))
+                    else:
+                        notify(store,"invalid:"+str(update["update_id"]),{"chat_id":owner,"text":"Comandă invalidă sau prea lungă (maximum 4000 caractere)."})
                 offset = update["update_id"] + 1
             job = store.claim()
             if job:
@@ -632,7 +637,7 @@ def main():
                     result = route(job["command"], store)
                     store.finish(job["id"], result)
                     if isinstance(result, dict) and job["command"].strip() != "/forget" and not job["command"].startswith("/"):
-                        remember(store, job["command"], result)
+                        run(store,"conversation_memory",lambda: remember(store,job["command"],result))
                 except AIUnavailable:
                     # Only replay commands whose AI stage precedes external writes.
                     if not job["command"].startswith(("/batch-repair ", "/diagnose-repair ", "/play-repair ")) and job["command"].startswith("/"):
