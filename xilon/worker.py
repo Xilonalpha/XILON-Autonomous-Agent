@@ -170,6 +170,19 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/media-prepare "):
+        from xilon.media_publish import prepare
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /media-prepare CAMPANIE PLATFORMA")
+        return prepare(store,*parts[1:])
+    if command.startswith("/media-upload "):
+        from xilon.media_publish import execute
+        return execute(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith("/media-status "):
+        from xilon.media_publish import status
+        return status(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/campaign-video "):
         from xilon.video import render
         return render(store,command.split(maxsplit=1)[1].strip())

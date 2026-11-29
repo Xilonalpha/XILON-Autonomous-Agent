@@ -2,6 +2,7 @@
 import json
 
 RULES={
+    "media_uploads":("executing",),
     "remediation_flows":("launching","downloading","validating"),
     "publication_plans":("executing",),
     "social_schedule":("executing",),
