@@ -14,6 +14,9 @@ def initialize(store):
     store.db.execute("""CREATE TABLE IF NOT EXISTS retry_control (
         id TEXT PRIMARY KEY, attempts INTEGER NOT NULL, state TEXT NOT NULL,
         due REAL NOT NULL, seen TEXT NOT NULL)""")
+    columns={row[1] for row in store.db.execute("PRAGMA table_info(retry_control)")}
+    if "ai_failures" not in columns:
+        store.db.execute("ALTER TABLE retry_control ADD COLUMN ai_failures INTEGER NOT NULL DEFAULT 0")
     store.db.commit()
 
 def enable(store, pipeline_id):
@@ -22,7 +25,7 @@ def enable(store, pipeline_id):
     if not row or row[0] not in ("waiting_ci","ci_failed"):
         raise ValueError("Pipeline indisponibil")
     with store.db:
-        store.db.execute("INSERT OR IGNORE INTO retry_control VALUES(?,0,'enabled',0,'[]')",(pipeline_id,))
+        store.db.execute("INSERT OR IGNORE INTO retry_control(id,attempts,state,due,seen) VALUES(?,0,'enabled',0,'[]')",(pipeline_id,))
     return {"pipeline":pipeline_id,"max_retries":MAX_RETRIES,"release_authorized":False}
 
 def candidates(logs):
@@ -68,7 +71,7 @@ def step(store, pipeline_id):
     previous["build"]=dispatch(row["repository"],row["workflow"],result["branch"])
     with store.db:
         store.db.execute("UPDATE pipelines SET state='waiting_ci',evidence=? WHERE id=?",(json.dumps(previous),pipeline_id))
-        store.db.execute("UPDATE retry_control SET state='enabled',due=? WHERE id=?",(time.time()+60,pipeline_id))
+        store.db.execute("UPDATE retry_control SET state='enabled',ai_failures=0,due=? WHERE id=?",(time.time()+60,pipeline_id))
     return {"pipeline":pipeline_id,"state":"retry_dispatched","attempt":control["attempts"]+1,"commit":result["commit"]}
 
 def tick_retries(store):
@@ -84,7 +87,16 @@ def tick_retries(store):
                 results.append(result)
         except AIUnavailable:
             with store.db:
-                store.db.execute("UPDATE retry_control SET due=? WHERE id=? AND state='enabled'",(time.time()+900,key))
+                row=store.db.execute("SELECT ai_failures,state FROM retry_control WHERE id=?",(key,)).fetchone()
+                if row and row["state"]=="enabled":
+                    failures=row["ai_failures"]+1
+                    state="ai_limit_reached" if failures>=8 else "enabled"
+                    store.db.execute("UPDATE retry_control SET ai_failures=?,state=?,due=? WHERE id=?",(failures,state,time.time()+min(21600,900*2**(failures-1)),key))
+                    if state!="enabled":
+                        results.append({"pipeline":key,"state":state})
+                else:
+                    store.db.execute("UPDATE retry_control SET state='manual_reconciliation' WHERE id=?",(key,))
+                    results.append({"pipeline":key,"state":"retry_blocked","error":"AIUnavailable"})
         except Exception as exc:
             with store.db:
                 store.db.execute("UPDATE retry_control SET state='manual_reconciliation' WHERE id=?",(key,))
