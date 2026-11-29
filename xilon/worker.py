@@ -49,6 +49,10 @@ def route(command, store):
         return github_status(repo)
     if command.strip().lower() in ('/start','/help','salut','buna','bună','hei','cf','ce faci?','ce faci'):
         return {'message':'Salut! Sunt XILON. Pot verifica proiecte GitHub, analiza notificări Google Play și propune corecții. Spune-mi ce dorești să fac.'}
+    if command.startswith("/job "):
+        job_id = command.split(maxsplit=1)[1].strip()
+        row = store.db.execute("SELECT id,state,result FROM jobs WHERE id=?", (job_id,)).fetchone()
+        return {"id":row["id"], "state":row["state"], "result":json.loads(row["result"]) if row["result"] else None} if row else {"message":"Sarcina nu există."}
     if command.strip() == '/status':
         return store.status()
     if command.startswith('/play-tracks '):
@@ -145,6 +149,16 @@ def telegram(method, **payload):
         raise RuntimeError("Telegram API failure")
     return data["result"]
 
+def queue_result(store, owner, key, result):
+    plain = isinstance(result, dict) and set(result) == {"message"} and isinstance(result["message"], str)
+    body = result["message"] if plain else json.dumps(result, ensure_ascii=False, indent=2)
+    if not plain:
+        body = key + "\n" + body
+    # Bound UTF-16 length conservatively, including supplementary characters.
+    chunks = [body[i:i+1800] for i in range(0, len(body), 1800)] or ["(rezultat gol)"]
+    for i, chunk in enumerate(chunks):
+        notify(store, key + ":" + str(i), {"chat_id": owner, "text": f"[{i+1}/{len(chunks)}] " + chunk})
+
 def main():
     store = Store(os.environ.get("XILON_DB","xilon.sqlite"))
     store.recover()
@@ -153,7 +167,7 @@ def main():
     while True:
         try:
             for event in tick(store):
-                notify(store, "ci:"+event["pipeline"]+":"+event["state"], {"chat_id":owner,"text":json.dumps(event, ensure_ascii=False)[:3900]})
+                queue_result(store, owner, "ci:"+event["pipeline"]+":"+event["state"], event)
             flush(store, lambda **payload: telegram("sendMessage", **payload))
             updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:
@@ -171,7 +185,7 @@ def main():
                 except Exception as exc:
                     result = {"error": type(exc).__name__, "message": "Operațiunea a eșuat. Verifică configurarea și permisiunile pe server."}
                     store.finish(job["id"], result, failed=True)
-                notify(store, "job:"+job["id"], {"chat_id":owner,"text":(result["message"] if isinstance(result, dict) and set(result)=={"message"} and isinstance(result["message"],str) else "Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
+                queue_result(store, owner, "job:"+job["id"], result)
         except Exception as exc:
             print(type(exc).__name__, flush=True)
             time.sleep(5)
