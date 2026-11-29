@@ -18,12 +18,23 @@ git merge-base --is-ancestor "$old" "$candidate"
 [[ "$(sudo systemctl show -p WorkingDirectory --value "$service")" == "$root" ]]
 sudo systemctl is-active --quiet "$service"
 stage="$(mktemp -d)"
-cleanup() { git -C "$root" worktree remove --force "$stage/source" 2>/dev/null || true; rm -rf -- "$stage"; }
+next=""
+keep_candidate=0
+cleanup() {
+    git -C "$root" worktree remove --force "$stage/source" 2>/dev/null || true
+    rm -rf -- "$stage"
+    if [[ "$keep_candidate" == 0 && -n "$next" ]]; then
+        rm -rf -- "$next"
+    fi
+}
+trap 'exit 130' INT
+trap 'exit 143' TERM
 trap cleanup EXIT
 mkdir -p "$stage/test-home/backups" "$stage/test-home/artifacts" "$stage/test-home/media" "$stage/test-tmp"
 git worktree add --detach "$stage/source" "$candidate"
-next="$root/.venv-candidate-$candidate"
-[[ ! -e "$next" ]]
+candidate_env="$root/.venv-candidate-$candidate"
+[[ ! -e "$candidate_env" && ! -L "$candidate_env" ]]
+next="$candidate_env"
 python3 -m venv "$next"
 "$next/bin/python" -m pip install -r "$stage/source/requirements-core.txt"
 (cd "$stage/source"; "$next/bin/python" -m compileall -q xilon tests; env -i PATH=/usr/bin:/bin HOME="$stage/test-home" TMPDIR="$stage/test-tmp" XILON_DB="$stage/test-home/test.sqlite" XILON_BACKUP_DIR="$stage/test-home/backups" XILON_ARTIFACT_DIR="$stage/test-home/artifacts" XILON_MEDIA_DIR="$stage/test-home/media" "$next/bin/python" -m unittest discover -s tests -v)
@@ -31,9 +42,11 @@ previous="$root/.venv-previous-$(date +%s)"
 [[ ! -e "$previous" ]]
 [[ "$(git rev-parse HEAD)" == "$old" ]]
 [[ -z "$(git status --porcelain --untracked-files=no)" ]]
+keep_candidate=1
 sudo systemctl stop "$service"
 if ! (cd "$stage/source"; "$next/bin/python" -m xilon.update_backup); then
     sudo systemctl start "$service"
+    keep_candidate=0
     exit 1
 fi
 if ! git merge --ff-only "$candidate"; then
