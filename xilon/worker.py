@@ -170,6 +170,22 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/ci-artifacts "):
+        from xilon.artifacts import inventory
+        return inventory(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith("/ci-download "):
+        from xilon.artifacts import download
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /ci-download PIPELINE ARTIFACT_ID")
+        return download(store,parts[1],int(parts[2]))
+    if command.startswith(("/release-check ","/release-validate ")):
+        from xilon.release_gate import check,validate
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /release-check PACHET FILENAME")
+        return (validate if parts[0]=="/release-validate" else check)(store,parts[1],parts[2])
+
     if command.startswith("/retry-enable "):
         from xilon.retry_controller import enable
         return enable(store,command.split(maxsplit=1)[1].strip())
