@@ -170,6 +170,17 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/publish-prepare "):
+        from xilon.publisher import prepare
+        parts=command.split()
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /publish-prepare PACHET AAB TRACK")
+        return prepare(store,*parts[1:])
+    if command.startswith(("/publish-validate ","/publish-submit ","/publish-status ")):
+        from xilon.publisher import execute,status
+        action,key=command.split(maxsplit=1)
+        return status(store,key.strip()) if action=="/publish-status" else execute(store,key.strip(),submit=action=="/publish-submit")
+
     if command.startswith("/ci-artifacts "):
         from xilon.artifacts import inventory
         return inventory(store,command.split(maxsplit=1)[1].strip())

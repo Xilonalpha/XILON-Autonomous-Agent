@@ -1,0 +1,79 @@
+import json
+import os
+import uuid
+import time
+from xilon.release import temporary_edit,inspect_bundle
+from xilon.release_gate import check
+from xilon.signature import verify
+
+def init(store):
+    store.db.execute("CREATE TABLE IF NOT EXISTS publication_plans (id TEXT PRIMARY KEY,payload TEXT NOT NULL,state TEXT NOT NULL)")
+    store.db.commit()
+
+def prepare(store,package,filename,track):
+    if track not in ("internal","alpha","beta"):
+        raise ValueError("Numai canale de test; producția nu este activată")
+    evidence=check(store,package,filename)
+    signature=verify(package,filename)
+    if signature["sha256"]!=evidence["sha256"]:
+        raise ValueError("Artefact schimbat")
+    with temporary_edit(package) as (edits,edit):
+        before=edits.tracks().get(packageName=package,editId=edit,track=track).execute()
+    payload={"package":package,"filename":filename,"track":track,"before":before,
+             "sha256":evidence["sha256"],"certificate":signature["certificate_sha256"],"created":time.time()}
+    key=uuid.uuid4().hex
+    init(store)
+    with store.db:
+        store.db.execute("INSERT INTO publication_plans VALUES(?,?,'prepared')",(key,json.dumps(payload)))
+    return {"id":key,**payload,"state":"prepared","published":False}
+
+def execute(store,key,submit=False):
+    from googleapiclient.http import MediaFileUpload
+    init(store)
+    row=store.db.execute("SELECT payload,state FROM publication_plans WHERE id=?",(key,)).fetchone()
+    if not row or row[1]!=("validated" if submit else "prepared"):
+        raise ValueError("Plan absent sau stare invalidă")
+    p=json.loads(row[0])
+    if time.time()-p["created"]>86400:
+        raise ValueError("Plan expirat")
+    evidence=check(store,p["package"],p["filename"])
+    signature=verify(p["package"],p["filename"])
+    path,sha=inspect_bundle(p["filename"])
+    if sha!=p["sha256"] or evidence["sha256"]!=sha or signature["sha256"]!=sha or signature["certificate_sha256"]!=p["certificate"]:
+        raise ValueError("Artefact sau certificat modificat")
+    with store.db:
+        if store.db.execute("UPDATE publication_plans SET state='executing' WHERE id=? AND state=?",(key,row[1])).rowcount!=1:
+            raise ValueError("Plan ocupat")
+    try:
+        with temporary_edit(p["package"]) as (edits,edit):
+            args={"packageName":p["package"],"editId":edit}
+            before=edits.tracks().get(**args,track=p["track"]).execute()
+            if before!=p["before"]:
+                raise ValueError("Canal modificat extern")
+            bundle=edits.bundles().upload(**args,media_body=MediaFileUpload(str(path),mimetype="application/octet-stream",resumable=True)).execute()
+            version=str(bundle["versionCode"])
+            # Preserve existing releases; add only a draft, never replace a live release.
+            releases=list(before.get("releases",[]))
+            if any(version in r.get("versionCodes",[]) for r in releases):
+                raise ValueError("Versiune deja prezentă")
+            releases.append({"versionCodes":[version],"status":"draft"})
+            edits.tracks().update(**args,track=p["track"],body={"track":p["track"],"releases":releases}).execute()
+            edits.validate(**args).execute()
+            if submit:
+                edits.commit(**args).execute()
+        state="draft_submitted" if submit else "validated"
+        p["version_code"]=version
+    except Exception:
+        with store.db:
+            store.db.execute("UPDATE publication_plans SET state=? WHERE id=?",("reconciliation_required" if submit else "validation_failed",key))
+        raise
+    with store.db:
+        store.db.execute("UPDATE publication_plans SET state=?,payload=? WHERE id=?",(state,json.dumps(p),key))
+    return {"id":key,"state":state,"version_code":version,"track":p["track"],"published":False,"review_approved":False}
+
+def status(store,key):
+    init(store)
+    row=store.db.execute("SELECT payload,state FROM publication_plans WHERE id=?",(key,)).fetchone()
+    if not row:
+        raise ValueError("Plan absent")
+    return {"id":key,"state":row[1],**json.loads(row[0]),"review_approved":False}
