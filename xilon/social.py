@@ -60,7 +60,7 @@ def send(platform,body):
         raise RuntimeError("Confirmare absentă")
     return {"remote_id":str(identifier)}
 
-def publish(store,key,platform):
+def publish(store,key,platform,schedule_id=None):
     if platform not in ("facebook","x","linkedin","reddit") or platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(","):
         raise ValueError("Platformă neactivată")
     if platform not in os.getenv("XILON_SOCIAL_NO_COST_CONFIRMED","").split(","):
@@ -69,7 +69,16 @@ def publish(store,key,platform):
     if campaign["state"]!="approved" or platform not in campaign["posts"]:
         raise ValueError("Campanie neaprobată")
     init(store)
+    from xilon.scheduler import init as schedule_init
+    schedule_init(store)
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        reservation=store.db.execute("SELECT id,state FROM social_schedule WHERE campaign=? AND platform=?",(key,platform)).fetchone()
+        if reservation and reservation["state"] in ("scheduled","executing","reconciliation_required"):
+            if reservation["id"]!=schedule_id or reservation["state"]!="executing":
+                raise ValueError("Publicare rezervată sau nereconciliată")
+        if schedule_id is not None and (not reservation or reservation["id"]!=schedule_id or reservation["state"]!="executing"):
+            raise ValueError("Rezervare invalidă")
         if store.db.execute("INSERT OR IGNORE INTO social_posts VALUES(?,?,'sending','{}',?)",(key,platform,time.time())).rowcount!=1:
             raise ValueError("Publicare deja încercată; verifică rezultatul")
     try:

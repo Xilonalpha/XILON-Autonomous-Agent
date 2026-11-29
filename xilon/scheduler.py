@@ -29,8 +29,13 @@ def schedule(store,key,platform,when):
     if not time.time()<due<=time.time()+30*86400:
         raise ValueError("Data trebuie să fie în următoarele 30 zile")
     init(store)
+    from xilon.social import init as posts_init
+    posts_init(store)
     identifier=uuid.uuid4().hex
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        if store.db.execute("SELECT 1 FROM social_posts WHERE campaign=? AND platform=?",(key,platform)).fetchone():
+            raise ValueError("Publicare deja încercată")
         store.db.execute("INSERT INTO social_schedule VALUES(?,?,?,?,'scheduled','{}')",(identifier,key,platform,due))
     return {"id":identifier,"state":"scheduled","due":when}
 
@@ -56,7 +61,7 @@ def tick(store):
         try:
             if time.time()-row["due"]>86400:
                 raise ValueError("Sarcină expirată")
-            result=publish(store,row["campaign"],row["platform"])
+            result=publish(store,row["campaign"],row["platform"],schedule_id=row["id"])
             state="done"
         except Exception as exc:
             result={"error":type(exc).__name__}
