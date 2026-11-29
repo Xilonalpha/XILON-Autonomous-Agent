@@ -170,6 +170,22 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/review-observe "):
+        from xilon.review_monitor import observe
+        return observe(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith("/evidence-image "):
+        from xilon.visual_evidence import attachment
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /evidence-image INCIDENT INDEX")
+        return attachment(store,parts[1],int(parts[2]))
+    if command.startswith("/store-images "):
+        from xilon.store_images import inventory
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /store-images PACHET LIMBA")
+        return inventory(parts[1],parts[2])
+
     if command.startswith("/publish-prepare "):
         from xilon.publisher import prepare
         parts=command.split()
@@ -450,6 +466,11 @@ def main():
     while True:
         try:
             monitor_play(store, owner)
+            if os.getenv("XILON_RELEASE_MONITOR")=="1":
+                from xilon.review_monitor import tick as release_tick
+                from xilon.store_manager import fingerprint
+                for event in release_tick(store):
+                    queue_result(store,owner,"release:"+event["id"]+":"+fingerprint(event),event)
             for event in tick(store):
                 queue_result(store, owner, "ci:"+event["pipeline"]+":"+event["state"], event)
             from xilon.retry_controller import tick_retries
