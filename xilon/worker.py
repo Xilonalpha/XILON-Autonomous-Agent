@@ -149,12 +149,12 @@ def main():
                 try:
                     result = route(job["command"], store)
                     store.finish(job["id"], result)
-                    if job["command"].strip() != "/forget" and not job["command"].startswith("/"):
+                    if isinstance(result, dict) and job["command"].strip() != "/forget" and not job["command"].startswith("/"):
                         remember(store, job["command"], result)
                 except Exception as exc:
                     result = {"error": type(exc).__name__, "message": "Operațiunea a eșuat. Verifică configurarea și permisiunile pe server."}
                     store.finish(job["id"], result, failed=True)
-                notify(store, "job:"+job["id"], {"chat_id":owner,"text":(result["message"] if set(result)=={"message"} and isinstance(result["message"],str) else "Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
+                notify(store, "job:"+job["id"], {"chat_id":owner,"text":(result["message"] if isinstance(result, dict) and set(result)=={"message"} and isinstance(result["message"],str) else "Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900]})
         except Exception as exc:
             print(type(exc).__name__, flush=True)
             time.sleep(5)
