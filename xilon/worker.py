@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/project-audit":
+        from xilon.portfolio_diagnostics import audit
+        return audit()
+
     from xilon.coordination import execute_steps
     combined=execute_steps(command,store,route)
     if combined is not None:

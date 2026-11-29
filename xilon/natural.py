@@ -17,6 +17,17 @@ def resolve_command(text):
         "verifica operatiunile incerte":"/reconciliation",
         "verifica configurarea":"/readiness",
     }
+    aliases.update({"auditeaza toate proiectele":"/project-audit","arata proiectele":"/projects","verifica incidentele":"/triage","verifica starea ai":"/ai-status"})
+    from xilon.context import resolve
+    for pattern,command in (
+        (r"verifica proiectul ([a-z0-9_./-]+)","/github"),
+        (r"verifica erorile proiectului ([a-z0-9_./-]+)","/failures"),
+        (r"auditeaza confidentialitatea proiectului ([a-z0-9_./-]+)","/privacy-audit"),
+    ):
+        match=re.fullmatch(pattern,value)
+        if match:
+            repo=resolve(match.group(1))
+            return command+" "+repo if repo else None
     if value in aliases:
         return aliases[value]
     for pattern,command in (
@@ -41,6 +52,8 @@ def resolve_steps(text):
     if len(parts)>5:
         raise ValueError("Maximum cinci operațiuni")
     commands=[resolve_command(part) for part in parts]
+    if all(command is None for command in commands):
+        return None
     if any(command is None for command in commands):
         return []
     return list(dict.fromkeys(commands))
