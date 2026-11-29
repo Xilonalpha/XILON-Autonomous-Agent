@@ -17,6 +17,7 @@ def resolve_command(text):
         "verifica operatiunile incerte":"/reconciliation",
         "verifica configurarea":"/readiness",
         "verifica securitatea":"/security-audit",
+        "verifica integritatea bazei":"/database-check",
     }
     aliases.update({"auditeaza toate proiectele":"/project-audit","arata proiectele":"/projects","verifica incidentele":"/triage","arata coada de remedieri":"/remediation-queue","verifica starea ai":"/ai-status"})
     from xilon.context import resolve
