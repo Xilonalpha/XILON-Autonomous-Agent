@@ -643,7 +643,14 @@ def queue_result(store, owner, key, result):
         notify(store, key + ":" + str(i), {"chat_id": owner, "text": f"[{i+1}/{len(chunks)}] " + chunk})
 
 def main():
-    store = Store(os.environ.get("XILON_DB","xilon.sqlite"))
+    from xilon.instance_lock import exclusive_worker
+    os.umask(0o077)
+    database=os.environ.get("XILON_DB","xilon.sqlite")
+    with exclusive_worker(database):
+        run_worker(database)
+
+def run_worker(database):
+    store = Store(database)
     store.recover()
     from xilon.recovery import recover
     recovered=recover(store)

@@ -9,6 +9,7 @@ class Store:
         self.db = sqlite3.connect(path, timeout=15)
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA busy_timeout=15000')
+        self.db.execute('PRAGMA synchronous=FULL')
         self.db.row_factory = sqlite3.Row
         self.db.execute("CREATE TABLE IF NOT EXISTS jobs (id TEXT PRIMARY KEY, command TEXT NOT NULL, state TEXT NOT NULL, result TEXT, created TEXT NOT NULL, source TEXT UNIQUE)")
         self.db.execute("CREATE TABLE IF NOT EXISTS deferred_jobs (id TEXT PRIMARY KEY, due REAL NOT NULL, attempts INTEGER NOT NULL)")
@@ -35,6 +36,9 @@ class Store:
 
     def defer(self, job_id):
         with self.db:
+            current=self.db.execute("SELECT state FROM jobs WHERE id=?",(job_id,)).fetchone()
+            if not current or current[0]!="running":
+                return False
             row = self.db.execute("SELECT attempts FROM deferred_jobs WHERE id=?", (job_id,)).fetchone()
             attempts = (row[0] if row else 0) + 1
             if attempts > 8:
