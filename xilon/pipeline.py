@@ -48,7 +48,7 @@ def inspect(store, job_id):
     dev=Developer(row["repository"])
     from urllib.parse import quote
     data=dev.call("GET","/actions/workflows/"+quote(row["workflow"],safe="")+"/runs",params={"branch":result["branch"],"event":"workflow_dispatch","per_page":30})
-    matches=[r for r in data["workflow_runs"] if r["head_sha"]==result["commit"]]
+    matches=[r for r in data["workflow_runs"] if r["head_sha"]==result["commit"] and r.get("head_branch")==result["branch"] and r.get("event")=="workflow_dispatch"]
     if not matches:
         return {"pipeline":job_id,"state":"waiting_ci"}
     latest=max(matches,key=lambda r:r["id"])

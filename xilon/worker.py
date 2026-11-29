@@ -170,6 +170,27 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/retry-enable "):
+        from xilon.retry_controller import enable
+        return enable(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith("/play-auto-repair "):
+        from xilon.policy_repair import draft
+        from xilon.retry_controller import enable
+        parts=command.split()
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /play-auto-repair INCIDENT PACHET WORKFLOW")
+        repo=play_project(parts[2])
+        if repo+":"+parts[3] not in os.getenv("XILON_WORKFLOWS","").split(","):
+            raise ValueError("Workflow neautorizat")
+        proposal=draft(store,parts[1],parts[2],policy_sources)
+        key=store.enqueue("Internal policy draft")
+        with store.db:
+            store.db.execute("UPDATE jobs SET state='running' WHERE id=? AND state='queued'",(key,))
+        store.finish(key,proposal)
+        result=launch(store,key,parts[3])
+        enable(store,key)
+        return result
+
     if command.strip() == "/play-portfolio":
         from xilon.portfolio import inspect_portfolio
         return inspect_portfolio(store)
@@ -404,6 +425,9 @@ def main():
             monitor_play(store, owner)
             for event in tick(store):
                 queue_result(store, owner, "ci:"+event["pipeline"]+":"+event["state"], event)
+            from xilon.retry_controller import tick_retries
+            for event in tick_retries(store):
+                queue_result(store, owner, "retry:"+event["pipeline"]+":"+str(event.get("attempt",event["state"])), event)
             flush(store, lambda **payload: telegram("sendMessage", **payload))
             updates = telegram("getUpdates", offset=offset, timeout=2, allowed_updates=["message"])
             for update in updates:
