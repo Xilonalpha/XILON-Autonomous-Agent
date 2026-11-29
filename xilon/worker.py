@@ -13,6 +13,7 @@ from xilon.selfrepair import start, next_attempt
 from xilon.batch_repair import propose as batch_propose, apply as batch_apply
 from xilon.compliance import classify_notice
 from xilon.pipeline import launch, inspect
+from xilon.monitor import tick
 from xilon.release import inspect_tracks, inspect_listings, inspect_bundle, validate_upload
 
 def route(command, store):
@@ -110,6 +111,8 @@ def main():
     offset = 0
     while True:
         try:
+            for event in tick(store):
+                telegram("sendMessage", chat_id=owner, text=json.dumps(event, ensure_ascii=False)[:3900])
             updates = telegram("getUpdates", offset=offset, timeout=20, allowed_updates=["message"])
             for update in updates:
                 msg = update.get("message", {})
