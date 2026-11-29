@@ -5,6 +5,7 @@ import shutil
 from xilon.ai import provider_status
 
 SERVICES={
+    "instagram":("XILON_INSTAGRAM_ACCOUNT","XILON_INSTAGRAM_TOKEN","XILON_META_API_VERSION","XILON_MEDIA_PUBLIC_ORIGIN"),
     "youtube":("XILON_YOUTUBE_CREDENTIALS",),
     "tiktok":("XILON_TIKTOK_TOKEN",),
     "github":("XILON_GITHUB_TOKEN","XILON_REPOSITORIES"),

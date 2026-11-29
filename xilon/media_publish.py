@@ -24,7 +24,7 @@ def media_file(key):
 
 def prepare(store,key,platform):
     import uuid
-    if platform not in ("youtube","tiktok"):
+    if platform not in ("youtube","tiktok","instagram"):
         raise ValueError("Platformă video indisponibilă")
     campaign=get(store,key)
     if campaign["state"]!="approved" or platform not in campaign["posts"]:
@@ -87,7 +87,8 @@ def execute(store,key):
         if store.db.execute("UPDATE media_uploads SET state='executing' WHERE id=? AND state='prepared'",(key,)).rowcount!=1:
             raise ValueError("Conflict upload")
     try:
-        result={"youtube":youtube,"tiktok":tiktok}[platform](path,payload)
+        from xilon.instagram import create
+        result={"youtube":youtube,"tiktok":tiktok,"instagram":create}[platform](path,payload)
     except Exception:
         with store.db:
             store.db.execute("UPDATE media_uploads SET state='reconciliation_required' WHERE id=?",(key,))

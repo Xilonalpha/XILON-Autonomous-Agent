@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/instagram-publish "):
+        from xilon.instagram import publish
+        return publish(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/media-prepare "):
         from xilon.media_publish import prepare
         parts=command.split()
