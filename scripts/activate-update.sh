@@ -7,14 +7,16 @@ service=xilon-agent
 candidate="$1"
 [[ "$candidate" =~ ^[0-9a-f]{40}$ ]]
 [[ -z "$(git status --porcelain --untracked-files=no)" ]]
+exec 9>"$(git rev-parse --git-path xilon-update.lock)"
+flock -n 9
 old="$(git rev-parse HEAD)"
 git fetch origin main
 [[ "$candidate" == "$(git rev-parse origin/main)" ]]
 git merge-base --is-ancestor "$old" "$candidate"
 [[ "$XILON_DB" = /* && "$XILON_BACKUP_DIR" = /* ]]
 [[ -x .venv/bin/python ]]
-exec 9>"$(git rev-parse --git-path xilon-update.lock)"
-flock -n 9
+[[ "$(sudo systemctl show -p WorkingDirectory --value "$service")" == "$root" ]]
+sudo systemctl is-active --quiet "$service"
 stage="$(mktemp -d)"
 cleanup() { git -C "$root" worktree remove --force "$stage/source" 2>/dev/null || true; rm -rf -- "$stage"; }
 trap cleanup EXIT
@@ -26,6 +28,8 @@ python3 -m venv "$next"
 (cd "$stage/source"; "$next/bin/python" -m compileall -q xilon tests; "$next/bin/python" -m unittest discover -s tests -v)
 previous="$root/.venv-previous-$(date +%s)"
 [[ ! -e "$previous" ]]
+[[ "$(git rev-parse HEAD)" == "$old" ]]
+[[ -z "$(git status --porcelain --untracked-files=no)" ]]
 sudo systemctl stop "$service"
 if ! (cd "$stage/source"; "$next/bin/python" -m xilon.update_backup); then
     sudo systemctl start "$service"
@@ -52,8 +56,9 @@ if ! sudo systemctl start "$service"; then
     echo 'Activation failed; reconcile before rollback.' >&2
     exit 1
 fi
+pid="$(sudo systemctl show -p MainPID --value "$service")"
 sleep 10
-if ! sudo systemctl is-active --quiet "$service"; then
+if ! sudo systemctl is-active --quiet "$service" || [[ "$pid" == 0 || "$pid" != "$(sudo systemctl show -p MainPID --value "$service")" ]]; then
     sudo systemctl stop "$service" || true
     echo 'Health check failed; reconcile before rollback.' >&2
     exit 1

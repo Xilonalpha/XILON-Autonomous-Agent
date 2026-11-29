@@ -9,3 +9,5 @@ After candidate tests pass, stop the existing worker during a planned maintenanc
 ## Controlled activation
 
 Run `bash scripts/activate-update.sh EXACT_COMMIT_SHA` only in a maintenance window on the existing systemd installation with service environment loaded and absolute database/backup paths. The script tests pinned main in a separate persistent virtual environment, stops the worker, snapshots SQLite and switches code/environment. It retains the old environment and commit. Failures before startup attempt recovery; after startup failures stop the service for reconciliation rather than automatically restoring data. Ten-second systemd status is not end-to-end health validation. Review disk capacity and retain old environment. Script not yet tested on server.
+
+Activation additionally checks the systemd working directory, acquires its lock before reading the current revision, rechecks the checkout before stopping the service and checks that the main PID remains stable during the initial observation window. These are local safeguards, not proof of application health.
