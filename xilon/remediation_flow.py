@@ -26,6 +26,11 @@ def start(store,incident,package,workflow,artifact_name,project):
     if not artifact_name or len(artifact_name)>200:
         raise ValueError("Nume artefact invalid")
     init(store)
+    existing=store.db.execute("SELECT id,payload,state FROM remediation_flows WHERE state IN ('queued','waiting_ci','artifact_ready','launching','downloading','validating','reconciliation_required')").fetchall()
+    for row in existing:
+        old=json.loads(row["payload"])
+        if old["package"]==package:
+            raise ValueError("Există deja un flux activ sau nereconciliat pentru aplicație: "+row["id"])
     key=uuid.uuid4().hex
     payload={"created":time.time(),"incident":incident,"package":package,"workflow":workflow,"artifact_name":artifact_name,"repository":repo}
     with store.db:
@@ -84,7 +89,12 @@ def tick(store,discovery):
                 save(store,key,p,"validated")
                 events.append({"id":key,"state":"validated","publication_authorized":False,"validation":p["validation"]})
         except AIUnavailable:
-            save(store,key,p,"queued" if state=="queued" else "reconciliation_required",900)
+            p["ai_attempts"]=p.get("ai_attempts",0)+1
+            if state=="queued" and p["ai_attempts"]<8:
+                save(store,key,p,"queued",min(21600,900*2**(p["ai_attempts"]-1)))
+            else:
+                save(store,key,p,"reconciliation_required")
+                events.append({"id":key,"state":"reconciliation_required","error":"AIUnavailable"})
         except Exception as exc:
             p["error"]=type(exc).__name__
             save(store,key,p,"reconciliation_required")

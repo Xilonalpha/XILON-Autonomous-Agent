@@ -170,6 +170,13 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/remediate-release "):
+        from xilon.remediation_release import prepare_release
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /remediate-release ID TRACK")
+        return prepare_release(store,parts[1],parts[2])
+
     if command.strip()=="/engine-health":
         from xilon.supervisor import health
         return health(store)

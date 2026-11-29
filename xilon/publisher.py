@@ -58,9 +58,14 @@ def execute(store,key,submit=False):
                 raise ValueError("Canal modificat extern")
             bundle=edits.bundles().upload(**args,media_body=MediaFileUpload(str(path),mimetype="application/octet-stream",resumable=True)).execute()
             version=str(bundle["versionCode"])
+            if submit and p.get("version_code")!=version:
+                raise ValueError("Versiune diferită de validare")
+            p["version_code"]=version
+            with store.db:
+                store.db.execute("UPDATE publication_plans SET payload=? WHERE id=? AND state='executing'",(json.dumps(p),key))
             # Preserve existing releases; add only a draft, never replace a live release.
             releases=list(before.get("releases",[]))
-            if any(version in r.get("versionCodes",[]) for r in releases):
+            if any(version in [str(v) for v in r.get("versionCodes",[])] for r in releases):
                 raise ValueError("Versiune deja prezentă")
             releases.append({"versionCodes":[version],"status":"draft"})
             edits.tracks().update(**args,track=p["track"],body={"track":p["track"],"releases":releases}).execute()
