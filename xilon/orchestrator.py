@@ -20,6 +20,7 @@ def readiness():
     for service,keys in SERVICES.items():
         missing=[k for k in keys if not os.getenv(k)]
         result[service]={"configured":not missing,"missing":missing,"connection_verified":False}
+    result["media"]={"configured":bool(os.getenv("XILON_MEDIA_DIR")),"missing_tools":[t for t in ("ffmpeg","ffprobe") if not shutil.which(t)],"connection_verified":False}
     result["release"]["missing_tools"]=[t for t in ("jarsigner","keytool") if not shutil.which(t)]
     return {"services":result,"ai":provider_status(),"production_release_enabled":False}
 

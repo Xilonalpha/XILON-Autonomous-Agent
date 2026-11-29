@@ -5,6 +5,8 @@ import time
 import requests
 
 PROVIDERS = {
+    "cerebras": ("https://api.cerebras.ai/v1/chat/completions", ""),
+    "openrouter": ("https://openrouter.ai/api/v1/chat/completions", ""),
     "groq": ("https://api.groq.com/openai/v1/chat/completions", "openai/gpt-oss-20b"),
     "mistral": ("https://api.mistral.ai/v1/chat/completions", "mistral-small-latest"),
 }
@@ -18,6 +20,12 @@ def eligible():
             continue
         if name == "mistral" and os.getenv("XILON_MISTRAL_ENABLED") != "1":
             continue
+        if name in ("cerebras","openrouter"):
+            model=os.getenv("XILON_"+name.upper()+"_MODEL","")
+            if not model or os.getenv("XILON_"+name.upper()+"_ENABLED")!="1":
+                continue
+            if name=="openrouter" and not model.endswith(":free"):
+                continue
         if os.getenv(name.upper()+"_API_KEY"):
             yield name
 
@@ -75,13 +83,15 @@ def generate(prompt, system="", task="route"):
         key=os.environ[provider.upper()+"_API_KEY"]
         prefix="XILON_"+provider.upper()+"_"
         model=os.getenv(prefix+task.upper()+"_MODEL",os.getenv(prefix+"MODEL",default))
+        if provider=="openrouter" and not model.endswith(":free"):
+            continue
         limit=1024 if task=="route" else 8192
         estimate=len((prompt+system).encode("utf-8"))+limit+512
         if not reserve(provider,estimate,int(time.time())):
             continue
         try:
-            response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":prompt}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90)
-            if not response.ok:
+            response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":prompt}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90,allow_redirects=False)
+            if not 200<=response.status_code<300:
                 status=response.status_code
                 delay=86400 if status==402 else 3600 if status in (401,403) else 60
                 if status==429:
