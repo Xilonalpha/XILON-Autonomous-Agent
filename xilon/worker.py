@@ -7,12 +7,16 @@ from xilon.integrations import github_status, gmail_incidents, github_inventory,
 from xilon.play import play_subscriptions
 from xilon.developer import Developer
 from xilon.repair import propose_repair
+from xilon.apply import apply_draft, pull_status
 from xilon.compliance import classify_notice
 
 def route(command, store):
+    # Explicit owner command only; never grant write authority to model output.
+    if command.startswith('/apply '):
+        return apply_draft(store, command.split(maxsplit=1)[1].strip())
     from google import genai
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action, repository și package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, unsupported. Pentru failed_jobs include run_id numeric; pentru repair_draft include path și issue. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
+    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action, repository și package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, failed_jobs, repair_draft, pull_status, unsupported. Pentru pull_status include number numeric. Pentru failed_jobs include run_id numeric; pentru repair_draft include path și issue. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
     plan = json.loads(response.text)
     action = plan.get("action")
     if action == "status":
@@ -35,6 +39,8 @@ def route(command, store):
         return Developer(plan.get("repository", "")).failed_jobs(plan.get("run_id"))
     if action == "repair_draft":
         return propose_repair(plan.get("repository", ""), plan.get("path", ""), plan.get("issue", command))
+    if action == "pull_status":
+        return pull_status(plan.get("repository", ""), plan.get("number"))
     return {"status":"unsupported","message":"Acțiunea nu este implementată sau autorizată."}
 
 def telegram(method, **payload):
