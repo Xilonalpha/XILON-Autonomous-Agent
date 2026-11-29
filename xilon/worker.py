@@ -3,20 +3,32 @@ import json
 import time
 import requests
 from xilon.core import Store
-from xilon.integrations import github_status, gmail_incidents
+from xilon.integrations import github_status, gmail_incidents, github_inventory, github_failed_jobs
+from xilon.play import play_subscriptions
+from xilon.compliance import classify_notice
 
 def route(command, store):
     from google import genai
     client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
-    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action și repository. Acțiuni permise: status, gmail, github, unsupported. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
+    response = client.models.generate_content(model=os.environ.get("XILON_MODEL","gemini-2.5-flash"), contents="Clasifică cererea utilizatorului în JSON cu action, repository și package. Acțiuni permise: status, gmail, github, inventory, failures, subscriptions, unsupported. Nu executa alte acțiuni. Cerere: " + command, config={"response_mime_type":"application/json"})
     plan = json.loads(response.text)
     action = plan.get("action")
     if action == "status":
         return store.status()
     if action == "gmail":
-        return gmail_incidents()
+        data = gmail_incidents()
+        for item in data['messages']:
+            subject = next((h['value'] for h in item['headers'] if h['name'].lower() == 'subject'), '')
+            item['assessment'] = classify_notice(subject, item['snippet'])
+        return data
     if action == "github":
         return github_status(plan.get("repository",""))
+    if action == "inventory":
+        return github_inventory(plan.get("repository", ""))
+    if action == "failures":
+        return github_failed_jobs(plan.get("repository", ""))
+    if action == "subscriptions":
+        return play_subscriptions(plan.get("package", ""))
     return {"status":"unsupported","message":"Acțiunea nu este implementată sau autorizată."}
 
 def telegram(method, **payload):

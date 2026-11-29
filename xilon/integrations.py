@@ -22,3 +22,23 @@ def gmail_incidents():
         msg = service.users().messages().get(userId="me", id=item["id"], format="metadata", metadataHeaders=["Subject","From","Date"]).execute()
         results.append({"id": item["id"], "headers": msg["payload"]["headers"], "snippet": msg.get("snippet","")})
     return {"messages": results, "more": bool(items.get("nextPageToken"))}
+
+def github_inventory(repository):
+    token = os.environ["XILON_GITHUB_TOKEN"]
+    if repository not in set(os.environ.get("XILON_REPOSITORIES", "").split(",")):
+        raise ValueError("Repository neautorizat")
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"}
+    base = "https://api.github.com/repos/" + repository
+    response = requests.get(base, headers=headers, timeout=20)
+    response.raise_for_status()
+    branch = response.json()["default_branch"]
+    from urllib.parse import quote
+    response = requests.get(base + "/git/trees/" + quote(branch, safe=""), headers=headers, params={"recursive": "1"}, timeout=30)
+    response.raise_for_status()
+    data = response.json()
+    paths = [x["path"] for x in data["tree"] if x["type"] == "blob"]
+    return {"repository": repository, "branch": branch, "file_count": len(paths), "truncated": data.get("truncated", False), "build_files": [p for p in paths if p.endswith((".gradle", ".gradle.kts", "AndroidManifest.xml", "gradle.properties", "libs.versions.toml"))][:100]}
+
+def github_failed_jobs(repository):
+    runs = github_status(repository)
+    return {"failed_runs": [r for r in runs if r.get("conclusion") == "failure"], "scope": "latest five runs"}

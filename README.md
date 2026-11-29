@@ -8,3 +8,6 @@ Rulează pe un host persistent, un singur worker: pip install -r requirements-co
 Configurează prin variabile de mediu GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID (ID privat al proprietarului), XILON_GITHUB_TOKEN, XILON_REPOSITORIES (listă separată prin virgule), XILON_GMAIL_CREDENTIALS (JSON OAuth autorizat read-only). XILON_DB trebuie să indice un volum persistent.
 Nu publica tokenuri. Nu rula workerul simultan cu alt consumator Telegram.
 Gmail returnează notificări candidate, nu confirmă autenticitatea sau starea actuală Play Console. GitHub returnează ultimele execuții CI. Nu există încă modificări autonome, publicare sau remedieri. Rezultatele lungi Telegram sunt trunchiate; starea completă rămâne în SQLite. Livrarea Telegram nu este garantată după o întrerupere.
+
+## v0.3
+Inventar GitHub read-only, filtrarea execuțiilor CI eșuate, clasificare preliminară a notificărilor și listarea abonamentelor Android Publisher. Configurează XILON_PACKAGES (allowlist separată prin virgule) și XILON_PLAY_CREDENTIALS (JSON service account cu permisiuni minime). Nu există încă upload AAB sau editare. Clasificarea Gmail folosește doar fragmentul disponibil și poate rata detalii. Nu este o verificare a stării Play Console.
