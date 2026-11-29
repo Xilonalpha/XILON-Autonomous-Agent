@@ -4,10 +4,7 @@ from xilon.developer import Developer
 
 LIMIT = 512 * 1024
 
-def redact(text):
-    text = re.sub(r"(?i)(authorization|api[_-]?key|password|token|secret)(\s*[:=]\s*)[^\s]+", r"\1\2[REDACTED]", text)
-    text = re.sub(r"\b(?:gh[pousr]_[A-Za-z0-9_]+|github_pat_[A-Za-z0-9_]+|AIza[A-Za-z0-9_-]{35})\b", "[REDACTED]", text)
-    return text
+from xilon.redaction import redact
 
 def failed_log(repository, job_id):
     if type(job_id) is not int or job_id <= 0:

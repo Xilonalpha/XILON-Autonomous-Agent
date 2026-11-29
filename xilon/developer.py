@@ -12,8 +12,9 @@ class Developer:
         self.headers = {"Authorization": "Bearer " + os.environ["XILON_GITHUB_TOKEN"], "Accept": "application/vnd.github+json"}
 
     def call(self, method, path, **kwargs):
-        r = requests.request(method, self.base + path, headers=self.headers, timeout=30, **kwargs)
-        r.raise_for_status()
+        r = requests.request(method, self.base + path, headers=self.headers, timeout=30, allow_redirects=False, **kwargs)
+        if not 200 <= r.status_code < 300:
+            raise RuntimeError("GitHub HTTP " + str(r.status_code))
         return r.json() if r.content else {}
 
     def read(self, path, ref=None):

@@ -620,8 +620,8 @@ def route(command, store):
     return {"message":"Nu am identificat o acțiune disponibilă. Spune-mi ce proiect și ce operațiune dorești."}
 
 def telegram(method, **payload):
-    response = requests.post("https://api.telegram.org/bot" + os.environ["TELEGRAM_BOT_TOKEN"] + "/" + method, json=payload, timeout=40)
-    if not response.ok:
+    response = requests.post("https://api.telegram.org/bot" + os.environ["TELEGRAM_BOT_TOKEN"] + "/" + method, json=payload, timeout=40, allow_redirects=False)
+    if not 200 <= response.status_code < 300:
         raise RuntimeError("Telegram HTTP " + str(response.status_code))
     data = response.json()
     if not data.get("ok"):
@@ -633,6 +633,8 @@ def queue_result(store, owner, key, result):
     body = result["message"] if plain else json.dumps(result, ensure_ascii=False, indent=2)
     if not plain:
         body = key + "\n" + body
+    from xilon.redaction import redact
+    body = redact(body)
     # Bound UTF-16 length conservatively, including supplementary characters.
     if len(body)>18000:
         body=body[:18000]+"\n[Rezultat trunchiat pentru Telegram; datele sarcinii rămân în baza locală.]"
