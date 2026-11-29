@@ -1,0 +1,1 @@
+Expired prepared or validated local plans no longer reserve an artifact; execution still rejects expired plans. A handoff linked to an explicitly cancelled plan can be recreated by the owner. Uncertain remote writes remain blocked, regardless of age, until reconciled. Cancelled plan records remain in publication_plans. No automatic remote replay or submission is introduced.

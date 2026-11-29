@@ -23,6 +23,8 @@ def ensure_available(store,package,sha,exclude=None):
         other=json.loads(row["payload"])
         if other["package"]!=package:
             continue
+        if row["state"] in ("prepared","validated") and time.time()-other.get("created",time.time())>86400:
+            continue
         if row["state"] in ("executing","reconciliation_required") or other["sha256"]==sha:
             raise ValueError("Plan concurent sau artefact deja procesat")
 

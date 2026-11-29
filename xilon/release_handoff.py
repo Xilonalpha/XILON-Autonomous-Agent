@@ -24,6 +24,12 @@ def inspect(store,key):
 def validate_draft(store,key,track):
     init(store)
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        existing=store.db.execute("SELECT plan,state FROM release_handoffs WHERE remediation=?",(key,)).fetchone()
+        if existing and existing["plan"] and existing["state"] in ("validated","reconciliation_required"):
+            linked=store.db.execute("SELECT state FROM publication_plans WHERE id=?",(existing["plan"],)).fetchone()
+            if linked and linked["state"]=="cancelled":
+                store.db.execute("DELETE FROM release_handoffs WHERE remediation=? AND plan=?",(key,existing["plan"]))
         if store.db.execute("INSERT OR IGNORE INTO release_handoffs VALUES(?,?,NULL,'preparing',?)",(key,track,time.time())).rowcount!=1:
             raise ValueError("Transfer existent; verifică starea")
     try:
