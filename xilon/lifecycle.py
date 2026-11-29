@@ -12,6 +12,8 @@ def prepare_campaign(store,key,language,platforms):
     evidence=observe(store,key)
     if evidence["track"]!="production" or not evidence["remote_version_observed"] or evidence["observed_statuses"]!=["completed"]:
         raise ValueError("Versiunea de producție nu este observată ca finalizată")
+    if evidence.get("exact_version_release") is False:
+        raise ValueError("Versiune ambiguă în canalul de producție")
     init(store)
     with store.db:
         if store.db.execute("INSERT OR IGNORE INTO lifecycle_campaigns VALUES(?,NULL,'preparing',?)",(key,time.time())).rowcount!=1:

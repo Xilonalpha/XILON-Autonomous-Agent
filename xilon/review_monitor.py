@@ -14,7 +14,7 @@ def observe(store,key):
              for r in t.get("releases",[]) if str(p["version_code"]) in [str(v) for v in r.get("versionCodes",[])]]
     return {"id":key,"package":p["package"],"version_code":p["version_code"],"track":p["track"],
             "observed_statuses":sorted({r.get("status","unknown") for r in matches}),
-            "remote_version_observed":bool(matches),"review_approved":None,"review_status_available":False}
+            "remote_version_observed":bool(matches),"matching_release_count":len(matches),"exact_version_release":len(matches)==1 and [str(v) for v in matches[0].get("versionCodes",[])]==[str(p["version_code"])],"review_approved":None,"review_status_available":False}
 
 def tick(store):
     init(store)
