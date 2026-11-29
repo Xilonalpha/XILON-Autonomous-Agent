@@ -170,6 +170,26 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/campaign-prepare "):
+        from xilon.marketing import prepare
+        parts=command.split()
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /campaign-prepare PACHET LIMBA x,facebook")
+        return prepare(store,parts[1],parts[2],parts[3].split(","))
+    if command.startswith(("/campaign-show ","/campaign-approve ")):
+        from xilon.marketing import get,approve
+        action,key=command.split(maxsplit=1)
+        return (approve if action=="/campaign-approve" else get)(store,key.strip())
+    if command.startswith("/social-publish "):
+        from xilon.social import publish
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /social-publish CAMPANIE PLATFORMA")
+        return publish(store,parts[1],parts[2])
+    if command.startswith("/social-status "):
+        from xilon.social import status
+        return status(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/review-observe "):
         from xilon.review_monitor import observe
         return observe(store,command.split(maxsplit=1)[1].strip())

@@ -1,0 +1,62 @@
+import os
+import json
+import time
+import requests
+from xilon.marketing import get
+
+def init(store):
+    store.db.execute("""CREATE TABLE IF NOT EXISTS social_posts (
+        campaign TEXT NOT NULL, platform TEXT NOT NULL, state TEXT NOT NULL,
+        result TEXT NOT NULL, created REAL NOT NULL, PRIMARY KEY(campaign,platform))""")
+    store.db.commit()
+
+def send(platform,body):
+    if platform=="facebook":
+        import re
+        page=os.environ["XILON_FACEBOOK_PAGE_ID"]
+        version=os.environ["XILON_META_API_VERSION"]
+        if not page.isdigit() or not re.fullmatch(r"v\d+\.\d+",version):
+            raise ValueError("Configurație Meta invalidă")
+        response=requests.post(f"https://graph.facebook.com/{version}/{page}/feed",
+            headers={"Authorization":"Bearer "+os.environ["XILON_FACEBOOK_PAGE_TOKEN"]},
+            data={"message":body},timeout=30,allow_redirects=False)
+    elif platform=="x":
+        from requests_oauthlib import OAuth1
+        auth=OAuth1(os.environ["X_API_KEY"],os.environ["X_API_SECRET"],os.environ["X_ACCESS_TOKEN"],os.environ["X_ACCESS_SECRET"])
+        response=requests.post("https://api.x.com/2/tweets",auth=auth,json={"text":body},timeout=30,allow_redirects=False)
+    else:
+        raise ValueError("Publicare directă indisponibilă")
+    response.raise_for_status()
+    if not 200<=response.status_code<300:
+        raise RuntimeError("Răspuns neașteptat")
+    data=response.json()
+    identifier=data.get("id") if platform=="facebook" else data.get("data",{}).get("id")
+    if not identifier:
+        raise RuntimeError("Confirmare absentă")
+    return {"remote_id":str(identifier)}
+
+def publish(store,key,platform):
+    if platform not in ("facebook","x") or platform not in os.getenv("XILON_SOCIAL_ENABLED","").split(","):
+        raise ValueError("Platformă neactivată")
+    if platform not in os.getenv("XILON_SOCIAL_NO_COST_CONFIRMED","").split(","):
+        raise ValueError("Costurile API nu sunt confirmate de titular")
+    campaign=get(store,key)
+    if campaign["state"]!="approved" or platform not in campaign["posts"]:
+        raise ValueError("Campanie neaprobată")
+    init(store)
+    with store.db:
+        if store.db.execute("INSERT OR IGNORE INTO social_posts VALUES(?,?,'sending','{}',?)",(key,platform,time.time())).rowcount!=1:
+            raise ValueError("Publicare deja încercată; verifică rezultatul")
+    try:
+        result=send(platform,campaign["posts"][platform])
+    except Exception:
+        with store.db:
+            store.db.execute("UPDATE social_posts SET state='reconciliation_required' WHERE campaign=? AND platform=?",(key,platform))
+        raise
+    with store.db:
+        store.db.execute("UPDATE social_posts SET state='published',result=? WHERE campaign=? AND platform=?",(json.dumps(result),key,platform))
+    return {"campaign":key,"platform":platform,"state":"published",**result}
+
+def status(store,key):
+    init(store)
+    return {"campaign":key,"posts":[dict(r) for r in store.db.execute("SELECT platform,state,result,created FROM social_posts WHERE campaign=?",(key,))]}

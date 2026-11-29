@@ -3,3 +3,4 @@ google-genai>=1,<2
 google-auth>=2,<3
 google-api-python-client>=2,<3
 Pillow>=11,<13
+requests-oauthlib>=2,<3

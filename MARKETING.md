@@ -1,0 +1,3 @@
+# Marketing
+
+Generate grounded drafts from actual Play listings with /campaign-prepare PACKAGE LANGUAGE x,facebook,reddit,tiktok,instagram,linkedin. Review with /campaign-show ID and approve with /campaign-approve ID. /social-publish ID PLATFORM supports Facebook Pages and X only when configured and explicitly enabled, with owner-confirmed no-cost API access. /social-status ID shows recorded attempts. Ambiguous network failures require reconciliation, not automatic reposting. Other platforms are draft-only. No media generation, scheduled publication or analytics yet. API pricing is not independently verified. Keep all credentials outside Git.
