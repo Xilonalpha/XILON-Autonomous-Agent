@@ -170,6 +170,16 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/release-campaign "):
+        from xilon.lifecycle import prepare_campaign
+        parts=command.split()
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /release-campaign RELEASE LIMBA PLATFORME")
+        return prepare_campaign(store,parts[1],parts[2],parts[3].split(","))
+    if command.startswith("/release-campaign-status "):
+        from xilon.lifecycle import status
+        return status(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/handoff-validate "):
         from xilon.release_handoff import validate_draft
         parts=command.split()
