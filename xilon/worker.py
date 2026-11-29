@@ -9,9 +9,20 @@ from xilon.developer import Developer
 from xilon.repair import propose_repair
 from xilon.apply import apply_draft, pull_status
 from xilon.ci import dispatch, runs
+from xilon.selfrepair import start, next_attempt
 from xilon.compliance import classify_notice
 
 def route(command, store):
+    if command.startswith('/repair-start '):
+        parts = command.split()
+        if len(parts) != 3:
+            raise ValueError('Utilizare: /repair-start owner/repo path')
+        return start(store, *parts[1:])
+    if command.startswith('/repair-next '):
+        parts = command.split()
+        if len(parts) != 3:
+            raise ValueError('Utilizare: /repair-next session run_id')
+        return next_attempt(store, parts[1], int(parts[2]))
     if command.startswith('/build '):
         parts = command.split()
         if len(parts) != 4:
@@ -84,7 +95,7 @@ def main():
                 except Exception as exc:
                     result = {"error": type(exc).__name__}
                     store.finish(job["id"], result, failed=True)
-                telegram("sendMessage", chat_id=owner, text=json.dumps(result, ensure_ascii=False)[:3900])
+                telegram("sendMessage", chat_id=owner, text=("Job ID: " + job["id"] + "\n" + json.dumps(result, ensure_ascii=False))[:3900])
         except Exception as exc:
             print(type(exc).__name__, flush=True)
             time.sleep(5)
