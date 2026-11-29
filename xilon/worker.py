@@ -74,7 +74,36 @@ def list_play_incidents(store):
     return {"incidents":[json.loads(r[0]) for r in store.db.execute(
         "SELECT assessment FROM play_incidents ORDER BY detected DESC LIMIT 30")]}
 
+def play_project(package):
+    from xilon.play import package_allowed
+    package_allowed(package)
+    mapping = json.loads(os.getenv("XILON_PACKAGE_REPOSITORIES", "{}"))
+    repository = mapping.get(package)
+    if not repository or repository not in projects():
+        raise ValueError("Aplicația nu are un repository autorizat asociat")
+    return repository
+
+def play_incident_plan(store, incident_id):
+    records = list_play_incidents(store)["incidents"]
+    record = next((r for r in records if r["id"] == incident_id), None)
+    if record is None:
+        raise ValueError("Incident absent din ultimele 30 de înregistrări")
+    targets = []
+    for package in record["packages"]:
+        repository = play_project(package)
+        targets.append({"package":package,"repository":repository,
+                        "inventory":github_inventory(repository),
+                        "listings":inspect_listings(package)})
+    return {"incident":record,"targets":targets,
+            "state":"read_only_diagnostic","release_authorized":False}
+
 def route(command, store):
+    if command.startswith("/play-diagnose "):
+        return play_incident_plan(store, command.split(maxsplit=1)[1].strip())
+    if command.startswith("/play-project "):
+        package = command.split(maxsplit=1)[1].strip()
+        return {"package":package,"repository":play_project(package)}
+
     if command.strip() == '/play-scan':
         return scan_play_notices(store)
     if command.strip() == '/play-incidents':
