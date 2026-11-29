@@ -74,6 +74,17 @@ def observe(platform,identifier):
             raise ValueError("ID invalid")
         data=fetch("https://api.linkedin.com/rest/socialActions/"+quote(identifier,safe=""),headers={"Authorization":"Bearer "+os.environ["XILON_LINKEDIN_TOKEN"],"LinkedIn-Version":version,"X-Restli-Protocol-Version":"2.0.0"})
         return counts({"likes":data.get("likesSummary",{}).get("totalLikes"),"comments":data.get("commentsSummary",{}).get("totalFirstLevelComments")},("likes","comments"))
+    if platform=="tiktok":
+        if not re.fullmatch(r"\d{1,30}",identifier):
+            raise ValueError("ID video invalid")
+        response=requests.post("https://open.tiktokapis.com/v2/video/query/",headers={"Authorization":"Bearer "+os.environ["XILON_TIKTOK_TOKEN"]},params={"fields":"id,view_count,like_count,comment_count,share_count"},json={"filters":{"video_ids":[identifier]}},timeout=30,allow_redirects=False)
+        if not 200<=response.status_code<300:
+            raise RuntimeError("TikTok analytics indisponibil")
+        data=response.json()
+        if data.get("error",{}).get("code")!="ok":
+            raise RuntimeError("TikTok analytics neconfirmat")
+        video=next(v for v in data["data"]["videos"] if str(v["id"])==identifier)
+        return counts(video,("view_count","like_count","comment_count","share_count"))
     raise ValueError("Analytics indisponibil pentru platformă")
 
 def collect(store,key):
@@ -82,8 +93,17 @@ def collect(store,key):
     posts=status(store,key)["posts"]
     from xilon.media_publish import init as media_init
     media_init(store)
-    for row in store.db.execute("SELECT platform,state,payload FROM media_uploads WHERE campaign=?",(key,)):
+    for row in store.db.execute("SELECT id,platform,state,payload FROM media_uploads WHERE campaign=?",(key,)):
         payload=json.loads(row["payload"])
+        if row["platform"]=="tiktok" and row["state"]=="inbox_uploaded":
+            try:
+                from xilon.tiktok_status import inspect
+                remote=inspect(store,row["id"])
+                if remote["publication_verified"]:
+                    for identifier in dict.fromkeys(str(v) for v in remote["public_video_ids"] if re.fullmatch(r"\d{1,30}",str(v))):
+                        posts.append({"platform":"tiktok","state":"published","result":json.dumps({"remote_id":identifier})})
+            except Exception as exc:
+                results.append({"platform":"tiktok","error":type(exc).__name__})
         identifier=payload.get("published_id") if row["platform"]=="instagram" and row["state"]=="published" else payload.get("remote_id") if row["platform"]=="youtube" and row["state"]=="private_uploaded" else None
         if identifier:
             posts.append({"platform":row["platform"],"state":"published","result":json.dumps({"remote_id":identifier}),"visibility":"private" if row["platform"]=="youtube" else "public"})

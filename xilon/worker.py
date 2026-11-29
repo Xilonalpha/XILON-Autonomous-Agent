@@ -170,6 +170,10 @@ def policy_sources(store, incident_id, package):
             "state":"candidate_sources_only","release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/campaign-insights "):
+        from xilon.campaign_insights import analyze
+        return analyze(store,command.split(maxsplit=1)[1].strip())
+
     if command.startswith("/tiktok-status "):
         from xilon.tiktok_status import inspect
         return inspect(store,command.split(maxsplit=1)[1].strip())
