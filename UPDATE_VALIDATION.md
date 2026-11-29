@@ -5,3 +5,7 @@ Run `bash scripts/check-update.sh` from the existing checkout. It fetches main, 
 ## Pre-activation snapshot
 
 After candidate tests pass, stop the existing worker during a planned maintenance window. Using the existing virtual environment and explicitly configured XILON_DB and XILON_BACKUP_DIR, run `python -m xilon.update_backup` from the tested candidate source. The source must exist; it is opened read-only, checked and copied using SQLite backup. Record the returned snapshot filename before activation. Do not proceed if backup fails. Keep the old code and virtual environment. Do not automatically restore a database after a new worker has processed external operations; reconcile those operations first.
+
+## Controlled activation
+
+Run `bash scripts/activate-update.sh EXACT_COMMIT_SHA` only in a maintenance window on the existing systemd installation with service environment loaded and absolute database/backup paths. The script tests pinned main in a separate persistent virtual environment, stops the worker, snapshots SQLite and switches code/environment. It retains the old environment and commit. Failures before startup attempt recovery; after startup failures stop the service for reconciliation rather than automatically restoring data. Ten-second systemd status is not end-to-end health validation. Review disk capacity and retain old environment. Script not yet tested on server.

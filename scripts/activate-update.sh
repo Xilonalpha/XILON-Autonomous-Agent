@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+cd "$(git rev-parse --show-toplevel)"
+root="$PWD"
+service=xilon-agent
+candidate="$1"
+[[ "$candidate" =~ ^[0-9a-f]{40}$ ]]
+[[ -z "$(git status --porcelain --untracked-files=no)" ]]
+old="$(git rev-parse HEAD)"
+git fetch origin main
+[[ "$candidate" == "$(git rev-parse origin/main)" ]]
+git merge-base --is-ancestor "$old" "$candidate"
+[[ "$XILON_DB" = /* && "$XILON_BACKUP_DIR" = /* ]]
+[[ -x .venv/bin/python ]]
+exec 9>"$(git rev-parse --git-path xilon-update.lock)"
+flock -n 9
+stage="$(mktemp -d)"
+cleanup() { git -C "$root" worktree remove --force "$stage/source" 2>/dev/null || true; rm -rf -- "$stage"; }
+trap cleanup EXIT
+git worktree add --detach "$stage/source" "$candidate"
+next="$root/.venv-candidate-$candidate"
+[[ ! -e "$next" ]]
+python3 -m venv "$next"
+"$next/bin/python" -m pip install -r "$stage/source/requirements-core.txt"
+(cd "$stage/source"; "$next/bin/python" -m compileall -q xilon tests; "$next/bin/python" -m unittest discover -s tests -v)
+previous="$root/.venv-previous-$(date +%s)"
+[[ ! -e "$previous" ]]
+sudo systemctl stop "$service"
+if ! (cd "$stage/source"; "$next/bin/python" -m xilon.update_backup); then
+    sudo systemctl start "$service"
+    exit 1
+fi
+if ! git merge --ff-only "$candidate"; then
+    sudo systemctl start "$service"
+    exit 1
+fi
+if ! mv .venv "$previous"; then
+    git checkout --detach "$old"
+    sudo systemctl start "$service"
+    exit 1
+fi
+if ! ln -s "$next" .venv; then
+    mv "$previous" .venv
+    git checkout --detach "$old"
+    sudo systemctl start "$service"
+    exit 1
+fi
+printf 'Previous commit %s; previous environment %s\n' "$old" "$previous"
+if ! sudo systemctl start "$service"; then
+    sudo systemctl stop "$service" || true
+    echo 'Activation failed; reconcile before rollback.' >&2
+    exit 1
+fi
+sleep 10
+if ! sudo systemctl is-active --quiet "$service"; then
+    sudo systemctl stop "$service" || true
+    echo 'Health check failed; reconcile before rollback.' >&2
+    exit 1
+fi
+printf 'Activated %s\n' "$candidate"
