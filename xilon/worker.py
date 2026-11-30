@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-repair "):
+        from xilon.work_repair import launch
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /work-repair INCIDENT PACHET")
+        return launch(store,parts[1],parts[2],play_project)
+
     if command.startswith("/work-queue "):
         from xilon.work_queue import enqueue
         if os.getenv("XILON_WORK_QUEUE")!="1":
