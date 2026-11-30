@@ -69,3 +69,38 @@ def launch_portfolio(store, project, incident_ids):
 def init_history(store):
     store.db.execute("CREATE TABLE IF NOT EXISTS portfolio_repair_requests (incident TEXT, package TEXT, state TEXT NOT NULL, PRIMARY KEY(incident,package))")
     store.db.commit()
+
+
+def correlate_rejections(store, project):
+    """Correlate explicit version-code leads; do not infer review decisions."""
+    from xilon.publisher import init as init_publications
+    init_publications(store)
+    plans=[(row["id"],json.loads(row["payload"])) for row in store.db.execute(
+        "SELECT id,payload FROM publication_plans WHERE state='draft_submitted'")]
+    result=[]
+    for record in records(store)[:50]:
+        assessment=record.get("assessment",{})
+        if record.get("evidence_partial",True) or assessment.get("scope")!="application":
+            continue
+        versions=assessment.get("version_codes",[])
+        if len(versions)!=1 or len(record.get("packages",[]))!=1:
+            continue
+        package=record["packages"][0]
+        matches=[key for key,p in plans if p["package"]==package and str(p.get("version_code"))==str(versions[0])]
+        if len(matches)==1:
+            result.append({"incident":record["id"],"package":package,"publication":matches[0],
+                           "version_code":versions[0],"state":"correlated_notice_lead",
+                           "review_verified":False})
+    return {"correlations":result,"publication_authorized":False}
+
+def retry_correlated(store, project, incident, package):
+    """Owner-requested retry, limited to three portfolio requests per package in total."""
+    matches=[x for x in correlate_rejections(store,project)["correlations"]
+             if x["incident"]==incident and x["package"]==package]
+    if len(matches)!=1:
+        raise ValueError("Corelare absentă sau ambiguă")
+    init_history(store)
+    count=store.db.execute("SELECT COUNT(*) FROM portfolio_repair_requests WHERE package=?",(package,)).fetchone()[0]
+    if count>=3:
+        raise ValueError("Limită de remedieri atinsă; necesită verificare")
+    return launch_portfolio(store,project,{incident})
