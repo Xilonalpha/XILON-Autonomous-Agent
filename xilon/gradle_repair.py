@@ -92,3 +92,23 @@ def launch_discovered(store, repository, kind, required_version, workflow):
     proposal=discover_repair(repository,kind,required_version)
     return launch_repair(store,repository,proposal["path"],kind,proposal["old"],
                          proposal["new"],proposal["head"],workflow)
+
+
+def incident_repair(store, incident_id, package, project, kind, required_version, workflow=None):
+    """Bind SDK repair to a recorded incident and an authorized package."""
+    from xilon.account_guard import remediation_plan
+    plan=remediation_plan(store,incident_id)
+    if package not in plan["packages"]:
+        raise ValueError("Pachet neasociat incidentului")
+    categories={task["category"] for task in plan["tasks"]}
+    if categories != {"sdk"}:
+        raise ValueError("Incidentul nu este exclusiv SDK; necesită analiză separată")
+    repository=project(package)
+    if workflow is None:
+        proposal=discover_repair(repository,kind,required_version)
+        return {**{k:v for k,v in proposal.items() if k!="content"},
+                "incident_id":incident_id,"package":package,
+                "console_verified":False,"release_authorized":False}
+    result=launch_discovered(store,repository,kind,required_version,workflow)
+    return {**result,"incident_id":incident_id,"package":package,
+            "console_verified":False,"release_authorized":False}
