@@ -112,3 +112,25 @@ def incident_repair(store, incident_id, package, project, kind, required_version
     result=launch_discovered(store,repository,kind,required_version,workflow)
     return {**result,"incident_id":incident_id,"package":package,
             "console_verified":False,"release_authorized":False}
+
+
+def notice_plan(store, incident_id, package, project):
+    """Read-only discovery from a unique explicit requirement in a recorded notice."""
+    from xilon.account_guard import records
+    record=next((r for r in records(store) if r["id"]==incident_id),None)
+    if not record or package not in record["packages"]:
+        raise ValueError("Incident sau pachet neasociat")
+    if record.get("evidence_partial",True):
+        raise ValueError("Notificare incompletă")
+    assessment=record["assessment"]
+    if assessment.get("scope")!="application":
+        raise ValueError("Incidentul nu este specific aplicației")
+    candidates=assessment.get("sdk_requirement_candidates",[])
+    if len(candidates)!=1:
+        raise ValueError("Cerință absentă sau ambiguă; verifică documentația Google")
+    candidate=candidates[0]
+    proposal=discover_repair(project(package),candidate["kind"],candidate["version"])
+    return {**{k:v for k,v in proposal.items() if k!="content"},
+            "incident_id":incident_id,"package":package,
+            "required_version_source":"unverified_notice","console_verified":False,
+            "policy_verified":False,"release_authorized":False}
