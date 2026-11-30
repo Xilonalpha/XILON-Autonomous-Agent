@@ -219,6 +219,12 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-queue "):
+        from xilon.work_queue import enqueue
+        if os.getenv("XILON_WORK_QUEUE")!="1":
+            raise ValueError("Coada Work dezactivată")
+        return enqueue(store,command.split(maxsplit=1)[1])
+
     if command.strip()=="/work-desktop-status":
         from xilon.work_desktop import status
         return status()
@@ -864,6 +870,8 @@ def main():
 def run_worker(database):
     store = Store(database)
     store.recover()
+    from xilon.work_queue import recover as recover_work
+    recover_work(store)
     from xilon.recovery import recover
     recovered=recover(store)
     owner = int(os.environ["TELEGRAM_CHAT_ID"])
@@ -918,6 +926,12 @@ def run_worker(database):
                     notify(store,"privacy-followup:"+event["incident"]+":"+event["package"],
                            {"chat_id":owner,"text":json.dumps(event,ensure_ascii=False)})
             run(store,"privacy_followup",privacy_cycle)
+            if os.getenv("XILON_WORK_QUEUE")=="1":
+                from xilon.work_queue import tick as work_tick
+                from xilon.work_agent import run as work_run
+                run(store,"work_queue",lambda: work_tick(store,
+                    lambda goal,history,checkpoint: work_run(goal,store,play_project,scan_play_notices,list_play_incidents,history,checkpoint),
+                    lambda key,result: queue_result(store,owner,"work:"+key,result)))
 
             from xilon.job_delivery import reconcile
             run(store,"job_delivery",lambda: reconcile(store,owner,queue_result))
