@@ -210,8 +210,8 @@ def route(command, store):
             raise ValueError("Utilizare: /handoff-validate REMEDIERE TRACK")
         return validate_draft(store,parts[1],parts[2])
     if command.startswith("/handoff-status "):
-        from xilon.release_handoff import inspect
-        return inspect(store,command.split(maxsplit=1)[1].strip())
+        from xilon.release_handoff import inspect as handoff_inspect
+        return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
     if command.strip()=="/remediation-queue":
         from xilon.remediation_queue import candidates
@@ -256,15 +256,15 @@ def route(command, store):
         return analyze(store,command.split(maxsplit=1)[1].strip())
 
     if command.startswith("/tiktok-status "):
-        from xilon.tiktok_status import inspect
-        return inspect(store,command.split(maxsplit=1)[1].strip())
+        from xilon.tiktok_status import inspect as tiktok_inspect
+        return tiktok_inspect(store,command.split(maxsplit=1)[1].strip())
 
     if command.startswith("/analytics-collect "):
         from xilon.commercial import collect
         return collect(store,command.split(maxsplit=1)[1].strip())
     if command.startswith("/analytics-history "):
-        from xilon.commercial import history
-        return history(store,command.split(maxsplit=1)[1].strip())
+        from xilon.commercial import history as commercial_history
+        return commercial_history(store,command.split(maxsplit=1)[1].strip())
 
     if command.startswith("/vision-correlate "):
         from xilon.evidence_links import correlate
