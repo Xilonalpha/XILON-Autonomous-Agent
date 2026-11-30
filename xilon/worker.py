@@ -225,6 +225,13 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith("/play-gradle-repair "):
+        from xilon.gradle_repair import launch_repair
+        parts=command.split()
+        if len(parts)!=8:
+            raise ValueError("Utilizare: /play-gradle-repair PACHET FISIER TIP VECHI NOU COMMIT WORKFLOW")
+        return launch_repair(store,play_project(parts[1]),*parts[2:])
+
     if command.startswith("/play-gradle-draft "):
         from xilon.gradle_repair import draft
         parts=command.split()
