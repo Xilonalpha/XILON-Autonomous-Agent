@@ -46,7 +46,7 @@ def draft(store, incident_id, package, discovery):
         paths=[p for p in paths if p.endswith("/strings.xml")]
     result = propose(evidence["repository"],paths,issue[:4000],expected_head=evidence["head"],policy_xml=True)
     from xilon.policy_proposal_gate import validate
-    gate=validate(result,categories)
+    gate=validate(result,categories,identity_titles=titles if "listing_mismatch" in categories else None)
     if gate["findings"]:
         raise ValueError("Propunerea introduce indicii noi de risc; necesită revizuire manuală")
     result["policy_static_gate"]=gate
