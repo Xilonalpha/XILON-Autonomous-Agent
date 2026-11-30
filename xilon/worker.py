@@ -216,6 +216,16 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/play-rejection-correlations":
+        from xilon.remediation_queue import correlate_rejections
+        return correlate_rejections(store,play_project)
+    if command.startswith("/play-rejection-retry "):
+        from xilon.remediation_queue import retry_correlated
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /play-rejection-retry INCIDENT PACHET")
+        return retry_correlated(store,play_project,parts[1],parts[2])
+
     natural=natural_play_request(command,store)
     if natural is not None:
         return natural
