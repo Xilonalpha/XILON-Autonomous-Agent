@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/play-data-safety "):
+        from xilon.data_safety import inventory
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("Utilizare: /play-data-safety PACHET")
+        return inventory(play_project(parts[1]))
+
     if command.strip()=="/play-rejection-correlations":
         from xilon.remediation_queue import correlate_rejections
         return correlate_rejections(store,play_project)
