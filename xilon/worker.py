@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/play-privacy-online "):
+        from xilon.privacy_online import audit
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /play-privacy-online PACHET FISIER")
+        return audit(parts[1],play_project(parts[1]),parts[2])
+
     if command.startswith("/play-privacy-compare "):
         from xilon.privacy_compare import audit
         parts=command.split()
