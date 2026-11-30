@@ -35,7 +35,7 @@ def connect():
     db.execute("CREATE TABLE IF NOT EXISTS ai_cooldown(provider TEXT PRIMARY KEY, until_ts INTEGER, reason TEXT)")
     return db
 
-def reserve(provider, estimate, now):
+def reserve(provider, estimate, now, *, receipt=False):
     from contextlib import closing
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -48,8 +48,30 @@ def reserve(provider, estimate, now):
         prefix="XILON_"+provider.upper()+"_"
         if count>=int(os.getenv(prefix+"DAILY_REQUESTS","100")) or minute>=int(os.getenv(prefix+"RPM","5")) or tokens+estimate>int(os.getenv(prefix+"DAILY_TOKENS","50000")):
             return False
-        db.execute("INSERT INTO ai_usage VALUES(?,?,?)",(provider,now,estimate))
-        return True
+        cursor=db.execute("INSERT INTO ai_usage VALUES(?,?,?)",(provider,now,estimate))
+        return cursor.lastrowid if receipt else True
+
+def settle(provider, receipt, timestamp, estimate, usage):
+    """Keep the conservative reservation unless usage is explicitly reported."""
+    if not isinstance(usage,dict):
+        return False
+    total=usage.get("total_tokens")
+    if type(total) is not int or total<=0:
+        return False
+    from contextlib import closing
+    with closing(connect()) as db, db:
+        cursor=db.execute("UPDATE ai_usage SET tokens=? WHERE rowid=? AND provider=? AND ts=? AND tokens=?",(total,receipt,provider,timestamp,estimate))
+        return cursor.rowcount==1
+
+def error_reason(response):
+    # Never persist arbitrary provider messages, which may echo source or secrets.
+    try:
+        error=response.json().get("error",{})
+        code=error.get("code")
+    except (ValueError,AttributeError,TypeError):
+        code=None
+    known={"json_validate_failed","invalid_request_error","context_length_exceeded","model_not_found","rate_limit_exceeded","invalid_api_key","insufficient_quota","unsupported_value"}
+    return "http_"+str(response.status_code)+(":"+code if isinstance(code,str) and code in known else "")
 
 def cooldown(provider, seconds, reason):
     from contextlib import closing
@@ -75,7 +97,7 @@ def provider_status():
                 "token_limit":int(os.getenv(prefix+"DAILY_TOKENS","50000")),
                 "cooldown_seconds":max(0,row[0]-now) if row else 0,
                 "last_error":row[1] if row else None})
-    return {"providers":result,"paid_fallback":False,"usage_type":"local conservative reservations"}
+    return {"providers":result,"paid_fallback":False,"usage_type":"reported usage when available; conservative reservations otherwise"}
 
 def generate(prompt, system="", task="route"):
     for provider in eligible():
@@ -87,7 +109,9 @@ def generate(prompt, system="", task="route"):
             continue
         limit=1024 if task=="route" else 8192
         estimate=len((prompt+system).encode("utf-8"))+limit+512
-        if not reserve(provider,estimate,int(time.time())):
+        timestamp=int(time.time())
+        receipt=reserve(provider,estimate,timestamp,receipt=True)
+        if not receipt:
             continue
         try:
             response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":prompt}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90,allow_redirects=False)
@@ -99,9 +123,11 @@ def generate(prompt, system="", task="route"):
                         delay=max(60,min(86400,int(response.headers.get("Retry-After","60"))))
                     except ValueError:
                         delay=60
-                cooldown(provider,delay,"http_"+str(status))
+                cooldown(provider,delay,error_reason(response))
                 continue
-            data=json.loads(response.json()["choices"][0]["message"]["content"])
+            payload=response.json()
+            settle(provider,receipt,timestamp,estimate,payload.get("usage"))
+            data=json.loads(payload["choices"][0]["message"]["content"])
             if isinstance(data,dict):
                 return data
         except (requests.RequestException,ValueError,KeyError,IndexError,TypeError):
