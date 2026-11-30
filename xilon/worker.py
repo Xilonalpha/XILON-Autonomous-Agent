@@ -225,6 +225,13 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith("/play-notice-sdk-confirm "):
+        from xilon.gradle_repair import confirm_notice_repair
+        parts=command.split()
+        if len(parts)!=6:
+            raise ValueError("Utilizare: /play-notice-sdk-confirm INCIDENT PACHET TIP VERSIUNE WORKFLOW")
+        return confirm_notice_repair(store,parts[1],parts[2],play_project,*parts[3:])
+
     if command.startswith("/play-notice-sdk-plan "):
         from xilon.gradle_repair import notice_plan
         parts=command.split()
