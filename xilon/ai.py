@@ -99,7 +99,25 @@ def provider_status():
                 "last_error":row[1] if row else None})
     return {"providers":result,"paid_fallback":False,"usage_type":"reported usage when available; conservative reservations otherwise"}
 
+def availability(provider, estimate, now):
+    from contextlib import closing
+    prefix="XILON_"+provider.upper()+"_"
+    with closing(connect()) as db:
+        row=db.execute("SELECT until_ts FROM ai_cooldown WHERE provider=?",(provider,)).fetchone()
+        count,tokens=db.execute("SELECT count(*),coalesce(sum(tokens),0) FROM ai_usage WHERE provider=? AND ts>=?",(provider,now-86400)).fetchone()
+        minute=db.execute("SELECT count(*) FROM ai_usage WHERE provider=? AND ts>?",(provider,now-60)).fetchone()[0]
+    if row and row[0]>now:
+        return "cooldown"
+    if count>=int(os.getenv(prefix+"DAILY_REQUESTS","100")):
+        return "daily_requests"
+    if minute>=int(os.getenv(prefix+"RPM","5")):
+        return "minute_requests"
+    if tokens+estimate>int(os.getenv(prefix+"DAILY_TOKENS","50000")):
+        return "daily_tokens"
+    return "ready"
+
 def generate(prompt, system="", task="route"):
+    outcomes=[]
     for provider in eligible():
         url, default = PROVIDERS[provider]
         key=os.environ[provider.upper()+"_API_KEY"]
@@ -112,6 +130,7 @@ def generate(prompt, system="", task="route"):
         timestamp=int(time.time())
         receipt=reserve(provider,estimate,timestamp,receipt=True)
         if not receipt:
+            outcomes.append(provider+":"+availability(provider,estimate,timestamp))
             continue
         try:
             response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":prompt}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90,allow_redirects=False)
@@ -123,13 +142,18 @@ def generate(prompt, system="", task="route"):
                         delay=max(60,min(86400,int(response.headers.get("Retry-After","60"))))
                     except ValueError:
                         delay=60
-                cooldown(provider,delay,error_reason(response))
+                reason=error_reason(response)
+                outcomes.append(provider+":"+reason)
+                cooldown(provider,delay,reason)
                 continue
             payload=response.json()
             settle(provider,receipt,timestamp,estimate,payload.get("usage"))
             data=json.loads(payload["choices"][0]["message"]["content"])
             if isinstance(data,dict):
                 return data
-        except (requests.RequestException,ValueError,KeyError,IndexError,TypeError):
+            outcomes.append(provider+":invalid_json_object")
+            cooldown(provider,60,"invalid_json_object")
+        except (requests.RequestException,ValueError,KeyError,IndexError,TypeError,AttributeError):
+            outcomes.append(provider+":request_or_response_error")
             cooldown(provider,60,"request_or_response_error")
-    raise AIUnavailable("AI unavailable or free quota exhausted; no paid fallback")
+    raise AIUnavailable("AI indisponibil; fără fallback plătit. "+("; ".join(outcomes) or "Niciun furnizor eligibil."))
