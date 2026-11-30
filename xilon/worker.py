@@ -225,7 +225,7 @@ def route(command, store):
 
     if command.startswith("/work "):
         from xilon.work_agent import run
-        return run(command.split(maxsplit=1)[1])
+        return run(command.split(maxsplit=1)[1],store,play_project,scan_play_notices,list_play_incidents)
 
     if command.startswith("/play-privacy-followup "):
         from xilon.privacy_followup import start
