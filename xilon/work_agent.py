@@ -4,6 +4,7 @@ import json
 import base64
 from urllib.parse import urlsplit
 from xilon.ai import generate, AIUnavailable
+from xilon.work_desktop import browser_options
 from xilon.work_observation import observe, local_action
 from xilon.work_interaction import targets, interact
 from xilon.work_session import context_options, save_session, screenshot
@@ -24,8 +25,8 @@ def run(goal):
         raise ValueError("Acord explicit pentru transmiterea textului către furnizorul AI necesar")
     from playwright.sync_api import sync_playwright
     history=[]
-    with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True)
+    with browser_options() as options, sync_playwright() as pw:
+        browser=pw.chromium.launch(**options)
         try:
             context=browser.new_context(**context_options())
             def guard(route):
