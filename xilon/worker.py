@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/play-privacy-restore "):
+        from xilon.privacy_document_repair import restore
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("Utilizare: /play-privacy-restore PACHET")
+        return restore(parts[1],play_project(parts[1]))
+
     if command.startswith("/play-privacy-online "):
         from xilon.privacy_online import audit
         parts=command.split()
