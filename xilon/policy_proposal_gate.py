@@ -1,0 +1,23 @@
+"""Conservative post-proposal checks for policy-specific source regressions."""
+from xilon.billing_source_audit import inspect_text as billing
+from xilon.privacy_audit import inspect_text as privacy
+from xilon.developer import Developer
+
+def validate(draft,categories):
+    dev=Developer(draft["repository"])
+    findings=[]
+    for change in draft["changes"]:
+        path=change["path"]
+        before=dev.read(path,draft["head"])["content"]
+        after=change["content"]
+        if categories & {"subscription_currency","subscription_general"}:
+            def counts(content):
+                return sum(x["signal"]=="literal_price" for x in billing(path,content)["findings"])
+            if counts(after)>counts(before):
+                findings.append({"path":path,"reason":"additional_literal_price"})
+        if "privacy" in categories:
+            old=set(privacy(path,before)["signals"])
+            new=set(privacy(path,after)["signals"])
+            for signal in sorted((new-old)&{"cleartext_url","tls_override","advertising","analytics","identifiers","contacts","phone"}):
+                findings.append({"path":path,"reason":"new_privacy_signal","signal":signal})
+    return {"state":"manual_review_required" if findings else "static_checks_passed","findings":findings,"runtime_verified":False,"policy_verified":False}

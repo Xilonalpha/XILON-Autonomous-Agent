@@ -31,5 +31,10 @@ def draft(store, incident_id, package, discovery):
         paths=list(dict.fromkeys(ranked+paths))[:5]
         issue+=" Capturile AI sunt neconfirmate; verifică independent corespondențele literale din fișierele selectate."
     result = propose(evidence["repository"],paths,issue[:4000],expected_head=evidence["head"])
+    from xilon.policy_proposal_gate import validate
+    gate=validate(result,categories)
+    if gate["findings"]:
+        raise ValueError("Propunerea introduce indicii noi de risc; necesită revizuire manuală")
+    result["policy_static_gate"]=gate
     result.update({"incident_id":incident_id,"package":package,"policy_verified":False,"release_authorized":False,"audit_partial":report["partial"],"audit_states":{k:v["state"] for k,v in report["audits"].items()}})
     return result
