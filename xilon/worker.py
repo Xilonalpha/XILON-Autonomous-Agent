@@ -219,6 +219,10 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work "):
+        from xilon.work_agent import run
+        return run(command.split(maxsplit=1)[1])
+
     if command.startswith("/play-privacy-followup "):
         from xilon.privacy_followup import start
         parts=command.split()
