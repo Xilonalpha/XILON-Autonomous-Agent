@@ -98,3 +98,38 @@ def auto_tick(store):
             return [{"id":row["id"],"state":"handoff_failed","error":type(exc).__name__,
                      "published":False}]
     return []
+
+
+def auto_submit_draft(store):
+    """Persist validated test drafts remotely; never claim review submission."""
+    import os
+    if os.getenv("XILON_AUTO_SUBMIT_DRAFT","0")!="1":
+        return []
+    tracks=json.loads(os.getenv("XILON_AUTO_HANDOFF_TRACKS","{}"))
+    init(store)
+    init_publication_plans(store)
+    rows=store.db.execute("""SELECT h.remediation,h.plan,p.payload
+        FROM release_handoffs h JOIN publication_plans p ON p.id=h.plan
+        WHERE h.state='validated' AND p.state='validated' ORDER BY h.updated""").fetchall()
+    for row in rows:
+        p=json.loads(row["payload"])
+        if p["track"] not in ("internal","alpha","beta") or tracks.get(p["package"])!=p["track"]:
+            continue
+        if time.time()-p["created"]>86400:
+            continue
+        with store.db:
+            if store.db.execute("UPDATE release_handoffs SET state='submitting_draft',updated=? WHERE remediation=? AND state='validated'",(time.time(),row["remediation"])).rowcount!=1:
+                continue
+        try:
+            result=execute(store,row["plan"],submit=True)
+            if result["state"]!="draft_submitted":
+                raise ValueError("Draft neconfirmat")
+            state="draft_submitted"
+        except Exception as exc:
+            result={"error":type(exc).__name__}
+            state="reconciliation_required"
+        with store.db:
+            store.db.execute("UPDATE release_handoffs SET state=?,updated=? WHERE remediation=?",(state,time.time(),row["remediation"]))
+        return [{"id":row["remediation"],"state":state,"result":result,
+                 "review_requested":False,"published":False}]
+    return []
