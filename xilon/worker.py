@@ -223,9 +223,19 @@ def route(command, store):
         from xilon.work_desktop import status
         return status()
 
-    if command.startswith("/work "):
+    if command.strip()=="/work-tasks":
+        from xilon.work_tasks import recent
+        return {"tasks":recent(store)}
+    if command.startswith("/work-status "):
+        from xilon.work_tasks import status
+        return status(store,command.split(maxsplit=1)[1].strip())
+    if command.startswith(("/work ","/work-resume ")):
         from xilon.work_agent import run
-        return run(command.split(maxsplit=1)[1],store,play_project,scan_play_notices,list_play_incidents)
+        from xilon.work_tasks import run_task
+        def runner(goal,history,checkpoint):
+            return run(goal,store,play_project,scan_play_notices,list_play_incidents,history,checkpoint)
+        value=command.split(maxsplit=1)[1].strip()
+        return run_task(store,value,runner,resume=value if command.startswith("/work-resume ") else None)
 
     if command.startswith("/play-privacy-followup "):
         from xilon.privacy_followup import start
