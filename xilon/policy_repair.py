@@ -30,7 +30,7 @@ def draft(store, incident_id, package, discovery):
         ranked=list(dict.fromkeys(m["path"] for m in links["matches"] if allowed(m["path"])))
         paths=list(dict.fromkeys(ranked+paths))[:5]
         issue+=" Capturile AI sunt neconfirmate; verifică independent corespondențele literale din fișierele selectate."
-    result = propose(evidence["repository"],paths,issue[:4000],expected_head=evidence["head"])
+    result = propose(evidence["repository"],paths,issue[:4000],expected_head=evidence["head"],policy_xml=True)
     from xilon.policy_proposal_gate import validate
     gate=validate(result,categories)
     if gate["findings"]:

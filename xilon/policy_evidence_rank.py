@@ -1,5 +1,5 @@
 """Rank verified source evidence for policy repair without treating signals as violations."""
-from xilon.batch_repair import allowed
+from xilon.batch_repair import permitted
 
 def rank(report):
     scores={}
@@ -10,7 +10,7 @@ def rank(report):
         evidence=entry["evidence"]
         for item in evidence.get("billing_findings",evidence.get("findings",[])):
             path=item.get("path")
-            if not allowed(path) or not item.get("blob_sha"):
+            if not permitted(path,True) or not item.get("blob_sha"):
                 continue
             signals=item.get("findings",[])
             labels=[s["signal"] for s in signals]
@@ -26,7 +26,7 @@ def rank(report):
             details.setdefault(path,set()).update(name+":"+label for label in labels)
     for item in report["source_candidates"]:
         path=item.get("path")
-        if allowed(path) and item.get("blob_sha"):
+        if permitted(path,True) and item.get("blob_sha"):
             scores.setdefault(path,0)
     paths=sorted(scores,key=lambda p:(-scores[p],p))[:5]
     return paths,[{"path":p,"signals":sorted(details.get(p,set()))} for p in paths]

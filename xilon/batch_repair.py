@@ -1,14 +1,30 @@
 import json
 import os
 import re
+import xml.etree.ElementTree as ET
 from urllib.parse import quote
 from xilon.developer import Developer
 
 def allowed(path):
     return isinstance(path,str) and bool(re.fullmatch(r"(?:app/src/|src/)[A-Za-z0-9_./-]+\.(?:kt|java)",path)) and all(p not in ("",".","..") for p in path.split("/"))
 
-def propose(repository, paths, issue, *, branch=None, expected_head=None):
-    if not 1<=len(paths)<=5 or len(set(paths))!=len(paths) or not all(allowed(p) for p in paths):
+def policy_xml_allowed(path):
+    return isinstance(path,str) and all(p not in ("",".","..") for p in path.split("/")) and bool(re.fullmatch(r"(?:app/src/|src/)[A-Za-z0-9_-]+/(?:AndroidManifest\.xml|res/values(?:-[A-Za-z0-9_-]+)?/strings\.xml|res/xml/(?:network_security_config|backup_rules|data_extraction_rules)\.xml)",path))
+
+def permitted(path, policy_xml=False):
+    return allowed(path) or (policy_xml is True and policy_xml_allowed(path))
+
+def validate_content(path,content):
+    if policy_xml_allowed(path):
+        if re.search(r"<!DOCTYPE|<!ENTITY",content,re.I):
+            raise ValueError("Declarație XML interzisă")
+        root=ET.fromstring(content)
+        expected={"AndroidManifest.xml":"manifest","strings.xml":"resources","network_security_config.xml":"network-security-config","backup_rules.xml":"full-backup-content","data_extraction_rules.xml":"data-extraction-rules"}[path.split("/")[-1]]
+        if root.tag!=expected:
+            raise ValueError("Rădăcină XML invalidă")
+
+def propose(repository, paths, issue, *, branch=None, expected_head=None, policy_xml=False):
+    if not 1<=len(paths)<=5 or len(set(paths))!=len(paths) or not all(permitted(p,policy_xml) for p in paths):
         raise ValueError("Maximum cinci surse Kotlin/Java distincte")
     if not issue.strip() or len(issue)>4000:
         raise ValueError("Descriere invalidă")
@@ -34,8 +50,9 @@ def propose(repository, paths, issue, *, branch=None, expected_head=None):
         p=c["path"]
         if p not in originals or p in seen or not isinstance(c["content"],str) or not c["content"].strip() or len(c["content"])>150000 or c["content"]==originals[p]["content"]:
             raise ValueError("Modificare invalidă")
+        validate_content(p,c["content"])
         seen.add(p)
-    return {"state":"batch_draft_unverified","repository":repository,"base":base,"head":head,"changes":changes}
+    return {"state":"batch_draft_unverified","repository":repository,"base":base,"head":head,"changes":changes,"policy_xml":policy_xml}
 
 def apply(store, job_id):
     if not re.fullmatch(r"[a-f0-9]{32}",job_id):
@@ -47,13 +64,15 @@ def apply(store, job_id):
     if draft.get("state")!="batch_draft_unverified":
         raise ValueError("Tip invalid")
     changes=draft["changes"]
-    if not 1<=len(changes)<=5 or len({c["path"] for c in changes})!=len(changes) or not all(allowed(c["path"]) and isinstance(c["content"],str) and 0<len(c["content"])<=150000 for c in changes):
+    if not 1<=len(changes)<=5 or len({c["path"] for c in changes})!=len(changes) or not all(permitted(c["path"],draft.get("policy_xml")) and isinstance(c["content"],str) and 0<len(c["content"])<=150000 for c in changes):
         raise ValueError("Modificări invalide")
     dev=Developer(draft["repository"])
     base=draft["base"]
     head=dev.call("GET","/git/ref/heads/"+quote(base,safe="/"))["object"]["sha"]
     if head!=draft["head"]:
         raise ValueError("Ramura de bază s-a modificat")
+    for c in changes:
+        validate_content(c["path"],c["content"])
     tree=dev.call("GET","/git/commits/"+head)["tree"]["sha"]
     new_tree=dev.call("POST","/git/trees",json={"base_tree":tree,"tree":[{"path":c["path"],"mode":"100644","type":"blob","content":c["content"]} for c in changes]})["sha"]
     commit=dev.call("POST","/git/commits",json={"message":"XILON batch repair "+job_id,"tree":new_tree,"parents":[head]})["sha"]
