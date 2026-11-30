@@ -219,6 +219,20 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-listing-plan "):
+        from xilon.work_listing import prepare
+        import json
+        parts=command.split(maxsplit=3)
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /work-listing-plan PACHET LIMBA JSON")
+        return prepare(store,parts[1],parts[2],json.loads(parts[3]))
+    if command.startswith(("/work-listing-validate ","/work-listing-commit ")):
+        from xilon.work_listing import execute
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("ID plan necesar")
+        return execute(store,parts[1],commit=parts[0]=="/work-listing-commit")
+
     if command.startswith("/work-repair "):
         from xilon.work_repair import launch
         parts=command.split()
