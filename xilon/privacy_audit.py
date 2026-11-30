@@ -38,6 +38,8 @@ def inspect_text(path, content):
         root=ET.fromstring(content)
         if root.tag=="network-security-config":
             result["cleartext_rules"]=[{"tag":e.tag,"permitted":e.get("cleartextTrafficPermitted")} for e in root.iter() if e.get("cleartextTrafficPermitted") is not None]
+    from xilon.privacy_network import inspect
+    result.update(inspect(path,content,result.get("permissions",[])))
     return result
 
 def audit(repository):
@@ -58,6 +60,6 @@ def audit(repository):
         except Exception as exc:
             errors.append({"path":path,"error":type(exc).__name__})
     return {"repository":repository,"head":head,"findings":findings,"errors":errors,
-            "partial":bool(tree.get("truncated")) or len(paths)>40 or bool(errors),
+            "partial":bool(tree.get("truncated")) or len(paths)>40 or bool(errors) or any(x.get("network_inventory_partial") for x in findings),
             "data_handling_verified":False,"requires_runtime_and_owner_verification":True,
             "data_safety_checks":["Actual collection and sharing by app and SDKs","Encryption in transit","Retention and deletion","Optional versus required collection","Compare public privacy policy and Console declarations"],"console_verified":False}
