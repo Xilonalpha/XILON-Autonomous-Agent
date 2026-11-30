@@ -652,7 +652,11 @@ def telegram(method, **payload):
 
 def queue_result(store, owner, key, result):
     plain = isinstance(result, dict) and set(result) == {"message"} and isinstance(result["message"], str)
-    body = result["message"] if plain else json.dumps(result, ensure_ascii=False, indent=2)
+    from xilon.ci_report import summarize
+    summary=summarize(result)
+    body = result["message"] if plain else summary if summary is not None else json.dumps(result, ensure_ascii=False, indent=2)
+    if summary is not None:
+        body += "\nDetaliile originale rămân în rezultatul sarcinii din baza locală."
     if not plain:
         body = key + "\n" + body
     from xilon.redaction import redact

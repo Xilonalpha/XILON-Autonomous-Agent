@@ -88,6 +88,19 @@ def github_failed_jobs(repository):
                 candidate = match.group()
                 if allowed(candidate):
                     candidates.add(candidate)
+        from xilon.ci_report import evidence
+        classes={t["class"] for entry in run["diagnostics"] for t in evidence(entry.get("log",{}).get("excerpt",""))["tests"]}
+        if classes:
+            try:
+                tree=dev.call("GET","/git/trees/"+run["head_sha"],params={"recursive":"1"})
+                for cls in classes:
+                    suffix="/"+cls.replace(".","/")
+                    matches=[x["path"] for x in tree["tree"] if x.get("type")=="blob" and allowed(x["path"]) and x["path"].endswith((suffix+".kt",suffix+".java"))]
+                    if len(matches)==1:
+                        candidates.add(matches[0])
+                run["source_tree_partial"]=bool(tree.get("truncated"))
+            except Exception as exc:
+                run["source_tree_error"]=type(exc).__name__
         run["source_candidates"] = []
         run["source_candidates_partial"] = len(candidates)>5
         for candidate in sorted(candidates)[:5]:
