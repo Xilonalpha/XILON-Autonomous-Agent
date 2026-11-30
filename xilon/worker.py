@@ -836,6 +836,11 @@ def run_worker(database):
             if os.getenv("XILON_SOCIAL_SCHEDULER")=="1":
                 run(store,"social",social_cycle)
             run(store,"remediation",flow_cycle)
+            def handoff_cycle():
+                from xilon.release_handoff import auto_tick
+                for event in auto_tick(store):
+                    queue_result(store,owner,"handoff:"+event["id"]+":"+event["state"],event)
+            run(store,"auto_handoff",handoff_cycle)
             from xilon.job_delivery import reconcile
             run(store,"job_delivery",lambda: reconcile(store,owner,queue_result))
             run(store,"outbox",lambda: flush(store,lambda **payload: telegram("sendMessage",**payload)))
