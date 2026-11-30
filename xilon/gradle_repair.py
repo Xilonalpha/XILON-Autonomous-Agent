@@ -40,3 +40,25 @@ def draft(repository,path,kind,old,new,expected_head):
     source=dev.read(path,head)
     updated=replace_version(path,source["content"],kind,old,new)
     return {"state":"gradle_review_required","repository":repository,"head":head,"path":path,"blob_sha":source["sha"],"kind":kind,"old":old,"new":new,"content":updated,"policy_verified":False,"ci_verified":False,"repository_writes":False}
+
+
+def launch_repair(store, repository, path, kind, old, new, expected_head, workflow):
+    """Owner-triggered deterministic repair using the existing CI pipeline."""
+    import os
+    from xilon.pipeline import launch
+    if repository+":"+workflow not in os.getenv("XILON_WORKFLOWS","").split(","):
+        raise ValueError("Workflow neautorizat")
+    proposal = draft(repository,path,kind,old,new,expected_head)
+    dev = Developer(repository)
+    base = dev.call("GET","")["default_branch"]
+    if dev.call("GET","/git/ref/heads/"+quote(base,safe="/"))["object"]["sha"] != expected_head:
+        raise ValueError("Commit modificat")
+    batch = {"state":"batch_draft_unverified","repository":repository,"base":base,
+             "head":expected_head,"changes":[{"path":path,"content":proposal["content"]}],
+             "gradle_spec":{k:proposal[k] for k in ("blob_sha","kind","old","new")},
+             "policy_verified":False,"release_authorized":False}
+    key=store.enqueue("Internal deterministic Gradle repair")
+    with store.db:
+        store.db.execute("UPDATE jobs SET state='running' WHERE id=? AND state='queued'",(key,))
+    store.finish(key,batch)
+    return launch(store,key,workflow)
