@@ -1,6 +1,7 @@
 """Local browser state; never transmit cookies or screenshots to an AI provider."""
 import os
 import stat
+import re
 import tempfile
 from pathlib import Path
 
@@ -12,10 +13,16 @@ def private_directory():
         raise ValueError("Directorul Work trebuie să fie privat (0700)")
     return root
 
+def session_path():
+    profile=os.getenv("XILON_WORK_PROFILE","default")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}",profile):
+        raise ValueError("Profil invalid")
+    return private_directory()/("session-"+profile+".json" if profile!="default" else "session.json")
+
 def context_options():
     options={"accept_downloads":False,"service_workers":"block","viewport":{"width":1280,"height":800}}
     if os.getenv("XILON_WORK_PERSIST_SESSION")=="1":
-        path=private_directory()/"session.json"
+        path=session_path()
         if path.exists() or path.is_symlink():
             info=path.lstat()
             if not stat.S_ISREG(info.st_mode) or info.st_uid!=os.getuid() or info.st_mode & 0o077:
@@ -32,7 +39,7 @@ def save_session(context):
     try:
         context.storage_state(path=name)
         os.chmod(name,0o600)
-        os.replace(name,root/"session.json")
+        os.replace(name,session_path())
     finally:
         if os.path.exists(name):
             os.unlink(name)
