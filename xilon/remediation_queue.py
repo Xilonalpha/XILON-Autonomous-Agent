@@ -39,12 +39,12 @@ def launch_candidate(store,incident,package,project):
     return start(store,incident,package,item["workflow"],item["artifact"],project)
 
 
-def launch_portfolio(store, project, incident_ids):
+def launch_portfolio(store, project, incident_ids, package_filter=None):
     """Queue explicitly requested, configured repairs once per incident/package."""
     allowed_ids=set(incident_ids)
     start_results=[]
     for item in candidates(store,project)["candidates"]:
-        if item["incident"] not in allowed_ids:
+        if item["incident"] not in allowed_ids or (package_filter is not None and item["package"]!=package_filter):
             continue
         result={"incident":item["incident"],"package":item["package"]}
         if item["state"]!="ready_for_owner_start":
@@ -103,4 +103,24 @@ def retry_correlated(store, project, incident, package):
     count=store.db.execute("SELECT COUNT(*) FROM portfolio_repair_requests WHERE package=?",(package,)).fetchone()[0]
     if count>=3:
         raise ValueError("Limită de remedieri atinsă; necesită verificare")
-    return launch_portfolio(store,project,{incident})
+    return launch_portfolio(store,project,{incident},package_filter=package)
+
+
+def auto_retry_new(store, project, new_incidents):
+    """Opt-in repair of newly detected, version-correlated policy leads only."""
+    if os.getenv("XILON_AUTO_REJECTION_RETRY","0")!="1":
+        return []
+    allowed=set(os.getenv("XILON_AUTO_REJECTION_PACKAGES","").split(","))
+    fresh={r["id"] for r in new_incidents if not r.get("evidence_partial",True)}
+    if not fresh:
+        return []
+    events=[]
+    for item in correlate_rejections(store,project)["correlations"]:
+        if item["incident"] not in fresh or item["package"] not in allowed:
+            continue
+        try:
+            result=retry_correlated(store,project,item["incident"],item["package"])
+            events.append({**item,"retry":result})
+        except Exception as exc:
+            events.append({**item,"retry_error":type(exc).__name__})
+    return events
