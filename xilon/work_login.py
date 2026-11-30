@@ -3,7 +3,7 @@ import os
 import sys
 import json
 from urllib.parse import urlsplit
-from xilon.work_session import save_session
+from xilon.work_session import save_session, session_path
 
 def main():
     if os.getenv("XILON_WORK_PERSIST_SESSION")!="1":
@@ -12,6 +12,8 @@ def main():
         raise RuntimeError("Este necesar un desktop grafic accesibil proprietarului")
     if len(sys.argv)!=2:
         raise ValueError("Utilizare: python -m xilon.work_login NUME_SERVICIU")
+    os.environ["XILON_WORK_PROFILE"]=sys.argv[1]
+    session_path()
     services=json.loads(os.getenv("XILON_WORK_LOGIN_URLS","{}"))
     url=services.get(sys.argv[1])
     if not isinstance(url,str):
