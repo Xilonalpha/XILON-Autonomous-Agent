@@ -841,6 +841,11 @@ def run_worker(database):
                 for event in auto_tick(store):
                     queue_result(store,owner,"handoff:"+event["id"]+":"+event["state"],event)
             run(store,"auto_handoff",handoff_cycle)
+            def draft_cycle():
+                from xilon.release_handoff import auto_submit_draft
+                for event in auto_submit_draft(store):
+                    queue_result(store,owner,"draft:"+event["id"]+":"+event["state"],event)
+            run(store,"auto_draft",draft_cycle)
             from xilon.job_delivery import reconcile
             run(store,"job_delivery",lambda: reconcile(store,owner,queue_result))
             run(store,"outbox",lambda: flush(store,lambda **payload: telegram("sendMessage",**payload)))
