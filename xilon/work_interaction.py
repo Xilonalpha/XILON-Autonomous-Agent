@@ -1,10 +1,10 @@
 """Interactive exploration; no submit, credentials, or unrestricted coordinate clicks."""
 import os
 
-SELECTOR="input[type=search], [role=tab], button[type=button]"
+SELECTOR="input[type=search]:visible:not(:disabled), [role=tab]:visible:not(:disabled)"
 
 def targets(page):
-    return page.locator(SELECTOR+":visible").evaluate_all("""els => els.filter(e=>e.getClientRects().length && !e.disabled).slice(0,30).map(e=>({
+    return page.locator(SELECTOR).evaluate_all("""els => els.filter(e=>e.getClientRects().length && !e.disabled).slice(0,30).map(e=>({
         tag:e.tagName.toLowerCase(), type:e.getAttribute('type')||'', role:e.getAttribute('role')||'',
         label:(e.getAttribute('aria-label')||e.innerText||e.getAttribute('placeholder')||'').slice(0,100)
     }))""")
@@ -16,7 +16,7 @@ def interact(page,decision):
     index=decision.get("index")
     if type(index) is not int or not 0<=index<30:
         raise ValueError("Index invalid")
-    items=page.locator("input[type=search]:visible:not(:disabled), [role=tab]:visible:not(:disabled), button[type=button]:visible:not(:disabled)")
+    items=page.locator(SELECTOR)
     if index>=items.count():
         raise ValueError("Element absent")
     item=items.nth(index)
