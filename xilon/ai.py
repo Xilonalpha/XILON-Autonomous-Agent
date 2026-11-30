@@ -116,24 +116,31 @@ def availability(provider, estimate, now):
         return "daily_tokens"
     return "ready"
 
-def generate(prompt, system="", task="route"):
+def generate(prompt, system="", task="route", image=None):
+    if image is not None and (not isinstance(image,str) or len(image)>2000000 or task!="vision"):
+        raise ValueError("Imagine invalidă")
     outcomes=[]
     for provider in eligible():
         url, default = PROVIDERS[provider]
         key=os.environ[provider.upper()+"_API_KEY"]
         prefix="XILON_"+provider.upper()+"_"
         model=os.getenv(prefix+task.upper()+"_MODEL",os.getenv(prefix+"MODEL",default))
+        if image is not None:
+            model=os.getenv(prefix+"VISION_MODEL","")
+            if not model or provider not in ("groq","mistral","openrouter"):
+                continue
         if provider=="openrouter" and not model.endswith(":free"):
             continue
-        limit=1024 if task=="route" else 8192
-        estimate=len((prompt+system).encode("utf-8"))+limit+512
+        limit=1024 if task in ("route","vision") else 8192
+        estimate=len((prompt+system).encode("utf-8"))+limit+512+(4096 if image is not None else 0)
         timestamp=int(time.time())
         receipt=reserve(provider,estimate,timestamp,receipt=True)
         if not receipt:
             outcomes.append(provider+":"+availability(provider,estimate,timestamp))
             continue
         try:
-            response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":prompt}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90,allow_redirects=False)
+            user_content=prompt if image is None else [{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":"data:image/jpeg;base64,"+image}}]
+            response=requests.post(url,headers={"Authorization":"Bearer "+key},json={"model":model,"messages":[{"role":"system","content":system+" Return only a JSON object."},{"role":"user","content":user_content}],"response_format":{"type":"json_object"},"max_tokens":limit},timeout=90,allow_redirects=False)
             if not 200<=response.status_code<300:
                 status=response.status_code
                 delay=86400 if status==402 else 3600 if status in (401,403) else 60
