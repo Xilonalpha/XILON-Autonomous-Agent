@@ -54,6 +54,22 @@ def propose(repository, paths, issue, *, branch=None, expected_head=None, policy
         seen.add(p)
     return {"state":"batch_draft_unverified","repository":repository,"base":base,"head":head,"changes":changes,"policy_xml":policy_xml}
 
+def deterministic_gradle_changes(draft, dev, head):
+    """Recompute every Gradle edit from the immutable source, never trust supplied code."""
+    from xilon.gradle_repair import replace_version
+    changes = draft["changes"]
+    if len(changes) != 1:
+        raise ValueError("O singură modificare Gradle deterministă este permisă")
+    c = changes[0]
+    spec = draft["gradle_spec"]
+    source = dev.read(c["path"], head)
+    if source["sha"] != spec["blob_sha"]:
+        raise ValueError("Sursa Gradle s-a modificat")
+    expected = replace_version(c["path"], source["content"], spec["kind"], spec["old"], spec["new"])
+    if c["content"] != expected:
+        raise ValueError("Modificare Gradle nedeterministă")
+    return changes
+
 def apply(store, job_id):
     if not re.fullmatch(r"[a-f0-9]{32}",job_id):
         raise ValueError("ID invalid")
@@ -64,13 +80,15 @@ def apply(store, job_id):
     if draft.get("state")!="batch_draft_unverified":
         raise ValueError("Tip invalid")
     changes=draft["changes"]
-    if not 1<=len(changes)<=5 or len({c["path"] for c in changes})!=len(changes) or not all(permitted(c["path"],draft.get("policy_xml")) and isinstance(c["content"],str) and 0<len(c["content"])<=150000 for c in changes):
+    if not 1<=len(changes)<=5 or len({c["path"] for c in changes})!=len(changes) or not all((permitted(c["path"],draft.get("policy_xml")) or isinstance(draft.get("gradle_spec"),dict)) and isinstance(c["content"],str) and 0<len(c["content"])<=150000 for c in changes):
         raise ValueError("Modificări invalide")
     dev=Developer(draft["repository"])
     base=draft["base"]
     head=dev.call("GET","/git/ref/heads/"+quote(base,safe="/"))["object"]["sha"]
     if head!=draft["head"]:
         raise ValueError("Ramura de bază s-a modificat")
+    if "gradle_spec" in draft:
+        deterministic_gradle_changes(draft, dev, head)
     for c in changes:
         validate_content(c["path"],c["content"])
     tree=dev.call("GET","/git/commits/"+head)["tree"]["sha"]
