@@ -4,7 +4,7 @@ import json
 from xilon.account_guard import records, remediation_plan
 from xilon.remediation_flow import start
 
-SUPPORTED={"subscription_currency","subscription_general","missing_sources","privacy"}
+SUPPORTED={"subscription_currency","subscription_general","missing_sources","privacy","listing_mismatch"}
 
 def candidates(store,project):
     config=json.loads(os.getenv("XILON_REMEDIATION_TARGETS","{}"))
