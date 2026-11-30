@@ -3,6 +3,16 @@ import os
 
 SELECTOR="input[type=search]:visible:not(:disabled), [role=tab]:visible:not(:disabled)"
 
+def visual_targets(page):
+    result=[]
+    items=page.locator(SELECTOR)
+    for index in range(min(items.count(),30)):
+        item=items.nth(index)
+        box=item.bounding_box(timeout=1000)
+        if box:
+            result.append({"index":index,"box":{k:round(v) for k,v in box.items()}})
+    return result
+
 def targets(page):
     return page.locator(SELECTOR).evaluate_all("""els => els.filter(e=>e.getClientRects().length && !e.disabled).slice(0,30).map(e=>({
         tag:e.tagName.toLowerCase(), type:e.getAttribute('type')||'', role:e.getAttribute('role')||'',
@@ -29,6 +39,9 @@ def interact(page,decision):
             raise ValueError("Text invalid")
         item.fill(value,timeout=3000)
         return {"action":kind,"input_matches":item.input_value()==value}
+    if kind=="focus_search" and meta["tag"]=="input" and meta["type"]=="search":
+        item.focus(timeout=3000)
+        return {"action":kind,"focused":item.evaluate("e=>e===document.activeElement")}
     if kind=="select_tab" and meta["role"]=="tab":
         item.click(timeout=3000)
         return {"action":kind,"selected":item.get_attribute("aria-selected")=="true"}
