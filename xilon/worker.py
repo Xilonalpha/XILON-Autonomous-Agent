@@ -181,7 +181,40 @@ def policy_sources(store, incident_id, package):
             "partial":bool(tree.get("truncated")) or len(paths)>15 or len(verified)<min(15,len(paths)),
             "state":"candidate_sources_only","release_authorized":False}
 
+def natural_play_request(command, store):
+    import re
+    import unicodedata
+    if command.startswith("/"):
+        return None
+    normalized="".join(c for c in unicodedata.normalize("NFKD",command.casefold()) if not unicodedata.combining(c))
+    if not re.search(r"\b(?:google(?: play)?|play console)\b",normalized):
+        return None
+    if not re.search(r"\b(?:verifica|analizeaza|scaneaza|repara|rezolva|corecteaza)\b",normalized):
+        return None
+    if re.search(r"\b(?:nu|daca|poti|cum|cand|fara)\b",normalized) or "?" in normalized:
+        return None
+    scan=scan_play_notices(store)
+    repair=bool(re.search(r"\b(?:repara|rezolva|corecteaza)\b",normalized))
+    results=[]
+    for record in list_play_incidents(store)["incidents"]:
+        for package in record["packages"]:
+            try:
+                from xilon.account_guard import remediation_plan
+                item={"incident":record["id"],"package":package,"plan":remediation_plan(store,record["id"])}
+                if repair and record["assessment"].get("sdk_requirement_candidates"):
+                    from xilon.gradle_repair import notice_plan
+                    item["sdk_plan"]=notice_plan(store,record["id"],package,play_project)
+                results.append(item)
+            except Exception as exc:
+                results.append({"incident":record["id"],"package":package,"error":type(exc).__name__})
+    return {"scan":scan,"results":results,"repair_requested":repair,
+            "state":"plans_only","repository_writes":False,"release_authorized":False}
+
 def route(command, store):
+    natural=natural_play_request(command,store)
+    if natural is not None:
+        return natural
+
     if command.strip()=='/connectivity':
         from xilon.connectivity import probe
         return probe()
