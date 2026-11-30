@@ -15,3 +15,32 @@ def dispatch(name):
     if name=="desktop_status":
         return status()
     return execute(name)
+
+ACCOUNT_TOOLS={"play_incidents":"List stored policy incident categories and packages",
+               "play_scan":"Refresh policy leads from Gmail without changing Google Play",
+               "repository_check":"Check authorized repository for a package"}
+
+def account_dispatch(name,args,store,project,scan,list_incidents):
+    import os
+    if os.getenv("XILON_WORK_ACCOUNT_TOOLS")!="1" or store is None:
+        raise ValueError("Instrumente cont dezactivate")
+    if not isinstance(args,dict):
+        raise ValueError("Argumente invalide")
+    if name in ("play_incidents","play_scan"):
+        if args:
+            raise ValueError("Argumente neașteptate")
+        report=scan(store) if name=="play_scan" else list_incidents(store)
+        rows=report.get("new_incidents",report.get("incidents",[]))
+        return {"incidents":[{"id":r["id"],"packages":r.get("packages",[]),
+                 "scope":r.get("assessment",{}).get("scope"),
+                 "evidence_partial":r.get("evidence_partial",True)} for r in rows[:30]],
+                 "verified":False,"more":report.get("more")}
+    if name=="repository_check":
+        if set(args)!={"package"} or not isinstance(args["package"],str):
+            raise ValueError("Pachet invalid")
+        from xilon.developer import Developer
+        repo=project(args["package"])
+        dev=Developer(repo)
+        data=dev.call("GET","/repos/"+repo)
+        return {"repository":repo,"default_branch":data.get("default_branch")}
+    raise ValueError("Instrument necunoscut")
