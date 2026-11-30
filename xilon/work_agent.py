@@ -4,6 +4,7 @@ import json
 from urllib.parse import urlsplit
 from xilon.ai import generate
 from xilon.work_observation import observe, local_action
+from xilon.work_session import context_options, save_session, screenshot
 
 def allowed(url,hosts):
     u=urlsplit(url)
@@ -24,7 +25,7 @@ def run(goal):
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True)
         try:
-            context=browser.new_context(accept_downloads=False,service_workers="block")
+            context=browser.new_context(**context_options())
             def guard(route):
                 req=route.request
                 if req.method in ("GET","HEAD") and allowed(req.url,hosts):
@@ -36,6 +37,7 @@ def run(goal):
             for step in range(6):
                 observation={"url":page.url,"text":"","links":[]}
                 if allowed(page.url,hosts):
+                    screenshot(page)
                     observation["controls"]=observe(page)
                     observation["details_count"]=min(page.locator("details:not([open]) > summary:visible").count(),20)
                     observation["text"]=page.locator("body").inner_text(timeout=5000)[:4000]
@@ -56,4 +58,8 @@ def run(goal):
                 history.append({"action":"navigate","url":page.url})
             return {"state":"step_limit","history":history,"verified":False}
         finally:
-            browser.close()
+            try:
+                if "context" in locals():
+                    save_session(context)
+            finally:
+                browser.close()
