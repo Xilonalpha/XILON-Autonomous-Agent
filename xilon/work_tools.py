@@ -41,6 +41,6 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
         from xilon.developer import Developer
         repo=project(args["package"])
         dev=Developer(repo)
-        data=dev.call("GET","/repos/"+repo)
+        data=dev.call("GET","")
         return {"repository":repo,"default_branch":data.get("default_branch")}
     raise ValueError("Instrument necunoscut")
