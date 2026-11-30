@@ -225,6 +225,11 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith(("/play-identity ","/play-sources ")):
+        from xilon.store_evidence import audit
+        action,package=command.split(maxsplit=1)
+        package=package.strip()
+        return audit(play_project(package),package,"identity" if action=="/play-identity" else "sources")
     if command.startswith("/play-data-safety "):
         from xilon.privacy_audit import audit
         return audit(play_project(command.split(maxsplit=1)[1].strip()))
