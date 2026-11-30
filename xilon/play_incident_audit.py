@@ -3,6 +3,7 @@ from xilon.account_guard import remediation_plan
 from xilon.billing_source_audit import audit as billing
 from xilon.privacy_audit import audit as privacy
 from xilon.store_evidence import audit as store_audit
+from xilon.sdk_audit import audit as sdk
 
 def collect(store,incident,package,discovery):
     plan=remediation_plan(store,incident)
@@ -20,6 +21,8 @@ def collect(store,incident,package,discovery):
         jobs["identity"]=lambda:store_audit(repo,package,"identity")
     if "missing_sources" in categories:
         jobs["sources"]=lambda:store_audit(repo,package,"sources")
+    if "sdk" in categories:
+        jobs["sdk"]=lambda:sdk(repo)
     reports={}
     for name,run in jobs.items():
         try:

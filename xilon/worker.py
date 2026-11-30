@@ -225,6 +225,9 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith("/play-sdk "):
+        from xilon.sdk_audit import audit
+        return audit(play_project(command.split(maxsplit=1)[1].strip()))
     if command.startswith("/play-incident-audit "):
         from xilon.play_incident_audit import collect
         parts=command.split()
