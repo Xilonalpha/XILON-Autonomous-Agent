@@ -842,6 +842,15 @@ def run_worker(database):
                         store.enqueue(msg["text"], str(update["update_id"]))
                     else:
                         notify(store,"invalid:"+str(update["update_id"]),{"chat_id":owner,"text":"Comandă invalidă sau prea lungă (maximum 4000 caractere)."})
+                elif msg.get("chat", {}).get("id") == owner and msg.get("from", {}).get("id") == owner and msg.get("voice"):
+                    try:
+                        from xilon.voice import transcribe
+                        transcript=transcribe(msg["voice"],telegram)
+                        if transcript.startswith("/"):
+                            raise ValueError("Comenzile tehnice necesită text")
+                        store.enqueue(transcript,str(update["update_id"]))
+                    except Exception:
+                        notify(store,"voice-error:"+str(update["update_id"]),{"chat_id":owner,"text":"Transcrierea vocală nu a reușit. Verifică configurarea Groq sau dictează text."})
                 offset = update["update_id"] + 1
             job = store.claim()
             if job:
