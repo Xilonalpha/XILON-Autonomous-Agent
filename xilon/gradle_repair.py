@@ -134,3 +134,15 @@ def notice_plan(store, incident_id, package, project):
             "incident_id":incident_id,"package":package,
             "required_version_source":"unverified_notice","console_verified":False,
             "policy_verified":False,"release_authorized":False}
+
+
+def confirm_notice_repair(store, incident_id, package, project, kind, version, workflow):
+    """Owner confirms the exact extracted requirement; stale or ambiguous evidence fails closed."""
+    proposal=notice_plan(store,incident_id,package,project)
+    if proposal["kind"]!=kind or proposal["new"]!=version:
+        raise ValueError("Confirmarea nu corespunde cerinței extrase")
+    result=launch_repair(store,proposal["repository"],proposal["path"],kind,
+                         proposal["old"],version,proposal["head"],workflow)
+    return {**result,"incident_id":incident_id,"package":package,
+            "required_version_source":"owner_confirmed_notice",
+            "policy_verified":False,"release_authorized":False}
