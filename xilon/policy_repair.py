@@ -2,7 +2,7 @@
 from xilon.batch_repair import allowed, propose
 from xilon.account_guard import remediation_plan
 
-SUPPORTED = {"subscription_currency","subscription_general","missing_sources","privacy"}
+SUPPORTED = {"subscription_currency","subscription_general","missing_sources","privacy","listing_mismatch"}
 
 def draft(store, incident_id, package, discovery):
     plan = remediation_plan(store, incident_id)
@@ -18,12 +18,22 @@ def draft(store, incident_id, package, discovery):
     report=collect(store,incident_id,package,lambda *_: evidence)
     if any(x["state"]=="snapshot_changed" for x in report["audits"].values()):
         raise ValueError("Commitul s-a schimbat în timpul auditului")
+    if "listing_mismatch" in categories:
+        identity=report["audits"].get("identity",{})
+        if identity.get("state")!="collected":
+            raise ValueError("Audit identitate incomplet")
+        titles=identity["evidence"].get("store_titles",[])
+        if not titles or any(not x.get("title") or not x.get("language") for x in titles):
+            raise ValueError("Titluri Google Play indisponibile")
     paths,signals=rank(report)
     if not paths:
         raise ValueError("Nu există surse Kotlin/Java verificate")
     issue = "Incident Google Play neconfirmat în consolă. Analizează codul real; nu inventa surse, prețuri sau practici de confidențialitate. "
     issue += " ".join(" ".join(t["checks"]) for t in plan["tasks"])
     issue += " Indicii statice, nu încălcări confirmate: "+json.dumps(signals,ensure_ascii=False)[:1500]
+    if "listing_mismatch" in categories:
+        issue+=" Titluri reale Google Play: "+json.dumps(titles,ensure_ascii=False)[:1200]
+        issue+=" Nu modifica package, componente, permisiuni sau pictograme; corectează numai etichete existente pe baza limbii confirmate."
     from xilon.evidence_links import correlate
     links=correlate(store,incident_id,package,lambda *_: evidence)
     if links["matches"]:
