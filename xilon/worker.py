@@ -227,6 +227,13 @@ def route(command, store):
         from xilon.portfolio_diagnostics import audit
         return audit()
 
+    from xilon.natural import resolve_diagnostic
+    diagnostic_repo=resolve_diagnostic(command)
+    if diagnostic_repo is not None:
+        if not diagnostic_repo:
+            return {"message":"Proiect neautorizat sau ambiguu. Verifică /projects."}
+        return diagnostic_repair(diagnostic_repo)
+
     from xilon.coordination import execute_steps
     combined=execute_steps(command,store,route)
     if combined is not None:

@@ -5,6 +5,20 @@ import unicodedata
 def normalize(text):
     return "".join(c for c in unicodedata.normalize("NFKD",text.casefold()) if not unicodedata.combining(c))
 
+def resolve_diagnostic(text):
+    """Recognize explicit draft-only diagnostics before compound splitting."""
+    value=" ".join(normalize(text).split()).rstrip("?! .")
+    match=re.fullmatch(r"(?:analizeaza|diagnosticheaza) erorile proiectului ([a-z0-9_./-]+)(?:,? identifica fisierele responsabile si propune corectiile necesare fara sa modifici inca repository-ul)?",value)
+    if not match:
+        return None
+    from xilon.context import resolve, projects
+    name=match.group(1)
+    repo=resolve(name)
+    if not repo and name=="jarvis":
+        matches=[p for p in projects() if p.casefold().endswith("-jarvis")]
+        repo=matches[0] if len(matches)==1 else None
+    return repo or ""
+
 def resolve_command(text):
     value=" ".join(normalize(text).split()).rstrip("?! .")
     aliases={
