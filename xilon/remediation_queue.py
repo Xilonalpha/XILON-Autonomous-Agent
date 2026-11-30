@@ -37,3 +37,35 @@ def launch_candidate(store,incident,package,project):
         raise ValueError("Candidat absent, ambiguu sau blocat")
     item=matches[0]
     return start(store,incident,package,item["workflow"],item["artifact"],project)
+
+
+def launch_portfolio(store, project, incident_ids):
+    """Queue explicitly requested, configured repairs once per incident/package."""
+    allowed_ids=set(incident_ids)
+    start_results=[]
+    for item in candidates(store,project)["candidates"]:
+        if item["incident"] not in allowed_ids:
+            continue
+        result={"incident":item["incident"],"package":item["package"]}
+        if item["state"]!="ready_for_owner_start":
+            start_results.append({**result,"state":"blocked","reason":item.get("reason")})
+            continue
+        try:
+            init_history(store)
+            existing=store.db.execute("SELECT state FROM portfolio_repair_requests WHERE incident=? AND package=?",(item["incident"],item["package"])).fetchone()
+            if existing:
+                start_results.append({**result,"state":"already_requested","previous":existing[0]})
+                continue
+            with store.db:
+                store.db.execute("INSERT INTO portfolio_repair_requests VALUES(?,?,'starting')",(item["incident"],item["package"]))
+            flow=launch_candidate(store,item["incident"],item["package"],project)
+            with store.db:
+                store.db.execute("UPDATE portfolio_repair_requests SET state=? WHERE incident=? AND package=?",(flow["id"],item["incident"],item["package"]))
+            start_results.append({**result,**flow})
+        except Exception as exc:
+            start_results.append({**result,"state":"requires_reconciliation","error":type(exc).__name__})
+    return {"results":start_results,"publication_authorized":False}
+
+def init_history(store):
+    store.db.execute("CREATE TABLE IF NOT EXISTS portfolio_repair_requests (incident TEXT, package TEXT, state TEXT NOT NULL, PRIMARY KEY(incident,package))")
+    store.db.commit()
