@@ -15,6 +15,8 @@ def rank(report):
             signals=item.get("findings",[])
             labels=[s["signal"] for s in signals]
             labels+=item.get("signals",[])
+            if name=="identity" and (item.get("identity") or item.get("labels") or item.get("launcher_overrides")):
+                labels.append("installed_identity")
             if item.get("attribution_lines"):
                 labels.append("attribution")
             if item.get("url_hosts"):
