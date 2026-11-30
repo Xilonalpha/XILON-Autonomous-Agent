@@ -11,12 +11,19 @@ def draft(store, incident_id, package, discovery):
     categories = {t["category"] for t in plan["tasks"]}
     if not categories or not categories <= SUPPORTED:
         raise ValueError("Incidentul necesită alt modul sau verificare manuală")
+    from xilon.play_incident_audit import collect
+    from xilon.policy_evidence_rank import rank
+    import json
     evidence = discovery(store,incident_id,package)
-    paths = [c["path"] for c in evidence["candidates"] if allowed(c["path"])][:5]
+    report=collect(store,incident_id,package,lambda *_: evidence)
+    if any(x["state"]=="snapshot_changed" for x in report["audits"].values()):
+        raise ValueError("Commitul s-a schimbat în timpul auditului")
+    paths,signals=rank(report)
     if not paths:
         raise ValueError("Nu există surse Kotlin/Java verificate")
     issue = "Incident Google Play neconfirmat în consolă. Analizează codul real; nu inventa surse, prețuri sau practici de confidențialitate. "
     issue += " ".join(" ".join(t["checks"]) for t in plan["tasks"])
+    issue += " Indicii statice, nu încălcări confirmate: "+json.dumps(signals,ensure_ascii=False)[:1500]
     from xilon.evidence_links import correlate
     links=correlate(store,incident_id,package,lambda *_: evidence)
     if links["matches"]:
@@ -24,5 +31,5 @@ def draft(store, incident_id, package, discovery):
         paths=list(dict.fromkeys(ranked+paths))[:5]
         issue+=" Capturile AI sunt neconfirmate; verifică independent corespondențele literale din fișierele selectate."
     result = propose(evidence["repository"],paths,issue[:4000],expected_head=evidence["head"])
-    result.update({"incident_id":incident_id,"package":package,"policy_verified":False,"release_authorized":False})
+    result.update({"incident_id":incident_id,"package":package,"policy_verified":False,"release_authorized":False,"audit_partial":report["partial"],"audit_states":{k:v["state"] for k,v in report["audits"].items()}})
     return result
