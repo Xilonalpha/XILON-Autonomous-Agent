@@ -26,6 +26,8 @@ def draft(store, incident_id, package, discovery):
         if not titles or any(not x.get("title") or not x.get("language") for x in titles):
             raise ValueError("Titluri Google Play indisponibile")
     paths,signals=rank(report)
+    if "listing_mismatch" in categories:
+        paths=[p for p in paths if p.endswith("/strings.xml")]
     if not paths:
         raise ValueError("Nu există surse Kotlin/Java verificate")
     issue = "Incident Google Play neconfirmat în consolă. Analizează codul real; nu inventa surse, prețuri sau practici de confidențialitate. "
@@ -40,6 +42,8 @@ def draft(store, incident_id, package, discovery):
         ranked=list(dict.fromkeys(m["path"] for m in links["matches"] if allowed(m["path"])))
         paths=list(dict.fromkeys(ranked+paths))[:5]
         issue+=" Capturile AI sunt neconfirmate; verifică independent corespondențele literale din fișierele selectate."
+    if "listing_mismatch" in categories:
+        paths=[p for p in paths if p.endswith("/strings.xml")]
     result = propose(evidence["repository"],paths,issue[:4000],expected_head=evidence["head"],policy_xml=True)
     from xilon.policy_proposal_gate import validate
     gate=validate(result,categories)
