@@ -225,6 +225,9 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith("/play-billing-source "):
+        from xilon.billing_source_audit import audit
+        return audit(play_project(command.split(maxsplit=1)[1].strip()))
     if command.strip()=="/play-priorities":
         from xilon.play_priorities import report
         return report(store,play_project)
