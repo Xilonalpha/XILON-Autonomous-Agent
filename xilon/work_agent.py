@@ -24,6 +24,8 @@ def run(goal, store=None, project=None, scan=None, list_incidents=None, prior_hi
         raise ValueError("Configurează domeniile autorizate")
     if os.getenv("XILON_WORK_SHARE_PAGE_TEXT")!="1":
         raise ValueError("Acord explicit pentru transmiterea textului către furnizorul AI necesar")
+    if os.getenv("XILON_WORK_PERSIST_SESSION")=="1" and os.getenv("XILON_WORK_SHARE_AUTHENTICATED_TEXT")!="1":
+        raise ValueError("Textul din sesiuni autentificate necesită acord separat pentru AI cloud")
     from playwright.sync_api import sync_playwright
     history=list(prior_history or [])
     def record(event):
@@ -41,6 +43,10 @@ def run(goal, store=None, project=None, scan=None, list_incidents=None, prior_hi
                 else:
                     route.abort()
             context.route("**/*",guard)
+            if hasattr(context,"route_web_socket"):
+                context.route_web_socket("**/*",lambda ws:ws.close())
+            else:
+                raise RuntimeError("Actualizează Playwright pentru blocarea WebSocket")
             page=context.new_page()
             for step in range(6):
                 observation={"url":page.url,"text":"","links":[]}
