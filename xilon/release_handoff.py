@@ -67,3 +67,34 @@ def reconcile_validated(store,key):
         if store.db.execute("UPDATE release_handoffs SET state='validated',updated=? WHERE remediation=? AND state='reconciliation_required' AND plan=?",(time.time(),key,result["plan"])).rowcount!=1:
             raise ValueError("Stare schimbată")
     return inspect(store,key)
+
+
+def auto_tick(store):
+    """Resume validated repairs into explicitly configured test-track drafts."""
+    import os
+    from xilon.remediation_flow import init as init_flows
+    if os.getenv("XILON_AUTO_HANDOFF","0")!="1":
+        return []
+    tracks=json.loads(os.getenv("XILON_AUTO_HANDOFF_TRACKS","{}"))
+    if not isinstance(tracks,dict):
+        raise ValueError("Configurare canale invalidă")
+    init_flows(store)
+    init(store)
+    rows=store.db.execute("""SELECT f.id,f.payload FROM remediation_flows f
+        LEFT JOIN release_handoffs h ON h.remediation=f.id
+        WHERE f.state='validated' AND h.remediation IS NULL ORDER BY f.due""").fetchall()
+    for row in rows:
+        flow=json.loads(row["payload"])
+        track=tracks.get(flow["package"])
+        if track not in ("internal","alpha","beta"):
+            continue
+        if time.time()-flow["created"]>7*86400:
+            continue
+        try:
+            result=validate_draft(store,row["id"],track)
+            return [{"id":row["id"],"state":"draft_validated","handoff":result,
+                     "published":False,"review_approved":False}]
+        except Exception as exc:
+            return [{"id":row["id"],"state":"handoff_failed","error":type(exc).__name__,
+                     "published":False}]
+    return []
