@@ -122,7 +122,10 @@ def monitor_play(store, owner):
     if time.time() < due:
         return
     try:
-        scan_play_notices(store)
+        scan=scan_play_notices(store)
+        from xilon.remediation_queue import auto_retry_new
+        for event in auto_retry_new(store,play_project,scan["new_incidents"]):
+            queue_result(store,owner,"auto-retry:"+event["incident"]+":"+event["package"],event)
         # Replay persisted incidents into the durable, deduplicated outbox.
         for row in store.db.execute("SELECT id, assessment FROM play_incidents ORDER BY detected").fetchall():
             record = json.loads(row[1])
