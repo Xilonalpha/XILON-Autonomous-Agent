@@ -207,6 +207,11 @@ def natural_play_request(command, store):
                 results.append(item)
             except Exception as exc:
                 results.append({"incident":record["id"],"package":package,"error":type(exc).__name__})
+    if repair and os.getenv("XILON_NATURAL_REPAIR","0")=="1":
+        from xilon.remediation_queue import launch_portfolio
+        queued=launch_portfolio(store,play_project,{r["id"] for r in scan["new_incidents"] if not r.get("evidence_partial",True)})
+        return {"scan":scan,"results":results,"remediation":queued,
+                "state":"repair_queue_processed","release_authorized":False}
     return {"scan":scan,"results":results,"repair_requested":repair,
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
