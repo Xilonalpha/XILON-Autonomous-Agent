@@ -225,6 +225,14 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith(("/play-incident-sdk-plan ","/play-incident-sdk-repair ")):
+        from xilon.gradle_repair import incident_repair
+        parts=command.split()
+        execute=parts[0]=="/play-incident-sdk-repair"
+        if len(parts)!=(6 if execute else 5):
+            raise ValueError("Utilizare: /play-incident-sdk-plan INCIDENT PACHET TIP VERSIUNE [WORKFLOW pentru repair]")
+        return incident_repair(store,parts[1],parts[2],play_project,*parts[3:])
+
     if command.startswith(("/play-sdk-plan ","/play-sdk-repair ")):
         from xilon.gradle_repair import discover_repair, launch_discovered
         parts=command.split()
