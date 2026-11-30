@@ -62,3 +62,33 @@ def launch_repair(store, repository, path, kind, old, new, expected_head, workfl
         store.db.execute("UPDATE jobs SET state='running' WHERE id=? AND state='queued'",(key,))
     store.finish(key,batch)
     return launch(store,key,workflow)
+
+
+def discover_repair(repository, kind, required_version):
+    """Select a unique literal declaration; required version must be supplied by owner."""
+    from xilon.sdk_audit import audit
+    if kind not in ("targetSdk","compileSdk","billing"):
+        raise ValueError("Tip neacceptat")
+    required_version=str(required_version)
+    pattern=r"[1-9][0-9]{0,2}" if kind!="billing" else r"[0-9]+\.[0-9]+\.[0-9]+"
+    if not re.fullmatch(pattern,required_version):
+        raise ValueError("Versiune cerută invalidă")
+    report=audit(repository)
+    if report["partial"]:
+        raise ValueError("Audit incomplet; nu se aplică modificări")
+    candidates=[]
+    for item in report["findings"]:
+        for finding in item["findings"]:
+            if finding["kind"] in (kind,kind+"Version"):
+                candidates.append((item["path"],str(finding["value"])))
+    if len(candidates)!=1:
+        raise ValueError("Declarație absentă sau ambiguă; verificare manuală")
+    path,old=candidates[0]
+    proposal=draft(repository,path,kind,old,required_version,report["head"])
+    return {**proposal,"required_version_source":"owner_supplied","policy_verified":False}
+
+
+def launch_discovered(store, repository, kind, required_version, workflow):
+    proposal=discover_repair(repository,kind,required_version)
+    return launch_repair(store,repository,proposal["path"],kind,proposal["old"],
+                         proposal["new"],proposal["head"],workflow)
