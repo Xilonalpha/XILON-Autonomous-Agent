@@ -38,7 +38,7 @@ def remediation_plan(store, incident_id):
         destination = match.get("destination","unknown")
         tasks.append({"category":match["category"],"destination":destination,
                       "checks":CHECKS.get(destination,["Clasificare manuală necesară"]),
-                      "requires_build":destination in ("android_billing","android_dependencies"),
+                      "requires_build":destination in ("android_billing","android_dependencies","store_and_android","store_and_sources","privacy_audit"),
                       "state":"pending_verification"})
     return {"incident_id":incident_id,"packages":record["packages"],"tasks":tasks,
             "attachments":record.get("attachments",[]),"release_authorized":False,

@@ -225,6 +225,12 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.startswith("/play-gradle-draft "):
+        from xilon.gradle_repair import draft
+        parts=command.split()
+        if len(parts)!=7:
+            raise ValueError("Utilizare: /play-gradle-draft PACHET FISIER TIP VECHI NOU COMMIT")
+        return draft(play_project(parts[1]),parts[2],parts[3],parts[4],parts[5],parts[6])
     if command.startswith("/play-sdk "):
         from xilon.sdk_audit import audit
         return audit(play_project(command.split(maxsplit=1)[1].strip()))
