@@ -23,6 +23,8 @@ def recent(store):
 
 def run_task(store,goal,runner,resume=None):
     init(store)
+    if not isinstance(goal,str) or not goal.strip() or len(goal)>2000:
+        raise ValueError("Obiectiv invalid")
     key=uuid.uuid4().hex
     history=[]
     if resume:
@@ -31,6 +33,10 @@ def run_task(store,goal,runner,resume=None):
             raise ValueError("Sarcina nu poate fi reluată")
         goal=row[0]
         history=json.loads(row[2])
+        with store.db:
+            claimed=store.db.execute("UPDATE work_tasks SET state=\x27resumed\x27,updated=? WHERE id=? AND state=? AND updated=?",(time.time(),resume,row[1],row[3]))
+            if claimed.rowcount!=1:
+                raise ValueError("Sarcina a fost deja preluată")
     with store.db:
         store.db.execute("INSERT INTO work_tasks VALUES(?,?,'running',?,?)",(key,goal,json.dumps(history),time.time()))
     try:
