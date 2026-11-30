@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/play-privacy-followup "):
+        from xilon.privacy_followup import start
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /play-privacy-followup INCIDENT PACHET")
+        return start(store,parts[1],parts[2],play_project)
+
     if command.startswith("/play-privacy-restore "):
         from xilon.privacy_document_repair import restore
         parts=command.split()
@@ -887,6 +894,13 @@ def run_worker(database):
                 for event in auto_submit_draft(store):
                     queue_result(store,owner,"draft:"+event["id"]+":"+event["state"],event)
             run(store,"auto_draft",draft_cycle)
+            def privacy_cycle():
+                from xilon.privacy_followup import tick
+                for event in tick(store,play_project):
+                    notify(store,"privacy-followup:"+event["incident"]+":"+event["package"],
+                           {"chat_id":owner,"text":json.dumps(event,ensure_ascii=False)})
+            run(store,"privacy_followup",privacy_cycle)
+
             from xilon.job_delivery import reconcile
             run(store,"job_delivery",lambda: reconcile(store,owner,queue_result))
             run(store,"outbox",lambda: flush(store,lambda **payload: telegram("sendMessage",**payload)))
