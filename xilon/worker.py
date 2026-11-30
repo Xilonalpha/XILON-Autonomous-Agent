@@ -225,6 +225,9 @@ def route(command, store):
         from xilon.release_handoff import inspect as handoff_inspect
         return handoff_inspect(store,command.split(maxsplit=1)[1].strip())
 
+    if command.strip()=="/play-priorities":
+        from xilon.play_priorities import report
+        return report(store,play_project)
     if command.strip()=="/remediation-queue":
         from xilon.remediation_queue import candidates
         return candidates(store,play_project)

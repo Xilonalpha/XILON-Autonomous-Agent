@@ -28,6 +28,8 @@ def resolve_command(text):
         "verifica motoarele":"/engine-health",
         "ce aplicatii au fost respinse":"/triage",
         "verifica contul google play":"/play-account",
+        "analizeaza problemele google play":"/play-priorities",
+        "prioritizeaza erorile google play":"/play-priorities",
         "verifica portofoliul google play":"/play-portfolio",
         "arata calendarul publicarilor":"/social-calendar",
         "verifica operatiunile incerte":"/reconciliation",
