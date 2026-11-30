@@ -3,6 +3,15 @@ import time
 from xilon.publisher import init
 from xilon.release import inspect_tracks
 
+def release_state(matches, version):
+    if not matches:
+        return "version_not_observed"
+    if len(matches)!=1 or [str(v) for v in matches[0].get("versionCodes",[])]!=[str(version)]:
+        return "ambiguous_release"
+    return {"draft":"remote_draft","inProgress":"rollout_in_progress",
+            "halted":"rollout_halted","completed":"track_release_completed"}.get(
+                matches[0].get("status"),"unknown_track_state")
+
 def observe(store,key):
     init(store)
     row=store.db.execute("SELECT payload,state FROM publication_plans WHERE id=?",(key,)).fetchone()
@@ -13,6 +22,7 @@ def observe(store,key):
     matches=[r for t in data["tracks"] if t.get("track")==p["track"]
              for r in t.get("releases",[]) if str(p["version_code"]) in [str(v) for v in r.get("versionCodes",[])]]
     return {"id":key,"package":p["package"],"version_code":p["version_code"],"track":p["track"],
+            "track_state":release_state(matches,p["version_code"]),
             "observed_statuses":sorted({r.get("status","unknown") for r in matches}),
             "remote_version_observed":bool(matches),"matching_release_count":len(matches),"exact_version_release":len(matches)==1 and [str(v) for v in matches[0].get("versionCodes",[])]==[str(p["version_code"])],"review_approved":None,"review_status_available":False}
 
