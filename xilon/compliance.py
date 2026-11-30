@@ -25,6 +25,20 @@ def deadline_candidates(text):
             pass
     return sorted(dates)
 
+def sdk_requirement_candidates(text):
+    """Extract explicit minimum-version leads, never authorize changes."""
+    patterns = {
+        "targetSdk": r"\b(?:target api level|target sdk(?: version)?)\s*(?:of\s+)?(?:at least\s+|minimum\s+)([1-9][0-9]{0,2})\b",
+        "billing": r"\b(?:google play billing library|play billing library)\s+(?:version\s+)?([0-9]+\.[0-9]+\.[0-9]+)\s+or higher\b",
+    }
+    result=[]
+    for kind,pattern in patterns.items():
+        for match in re.finditer(pattern,text,re.I):
+            item={"kind":kind,"version":match[1],"verified":False,"source":"notice_text"}
+            if item not in result:
+                result.append(item)
+    return result[:20]
+
 def classify_notice(subject, body):
     """Clasificare deterministă; mesajul nu autorizează modificări."""
     text = (subject + "\n" + body).casefold()
@@ -43,5 +57,6 @@ def classify_notice(subject, body):
             "priority":"critical_review" if account else "review",
             "deadline_candidates":deadline_candidates(primary) if account else [],
             "version_codes":versions,
+            "sdk_requirement_candidates":sdk_requirement_candidates(primary),
             "release_authorized":False,
             "requires_owner_declaration": "trader_status" in categories}
