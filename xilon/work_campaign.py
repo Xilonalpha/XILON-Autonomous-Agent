@@ -40,7 +40,7 @@ def transition(store,key,action):
 
 def recent(store):
     init(store)
-    return [{"id":r[0],"state":r[1],**json.loads(r[2]),"published":False} for r in store.db.execute("SELECT id,state,payload FROM work_campaigns ORDER BY due DESC LIMIT 20")]
+    return [{"id":r[0],"state":r[1],**json.loads(r[2]),"published":r[1]=="published"} for r in store.db.execute("SELECT id,state,payload FROM work_campaigns ORDER BY due DESC LIMIT 20")]
 
 def tick(store):
     init(store)
