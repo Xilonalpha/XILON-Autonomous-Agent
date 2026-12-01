@@ -219,6 +219,19 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-marketing "):
+        from xilon.work_marketing import draft
+        parts=command.split()
+        if len(parts)!=4:
+            raise ValueError("Utilizare: /work-marketing PACHET LIMBA PLATFORMA")
+        return draft(parts[1],parts[2],parts[3],play_project)
+    if command.startswith("/work-evidence "):
+        from xilon.work_marketing import evidence
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("Utilizare: /work-evidence PACHET")
+        return evidence(play_project(parts[1]))
+
     if command.startswith("/work-aso "):
         from xilon.work_aso import propose
         parts=command.split()
