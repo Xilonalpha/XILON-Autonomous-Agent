@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-aso "):
+        from xilon.work_aso import propose
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /work-aso PACHET LIMBA")
+        return propose(parts[1],parts[2])
+
     if command.startswith("/work-listing-plan "):
         from xilon.work_listing import prepare
         import json
