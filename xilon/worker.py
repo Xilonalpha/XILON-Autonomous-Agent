@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-campaign-publish "):
+        from xilon.work_social import publish
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("ID campanie necesar")
+        return publish(store,parts[1])
+
     if command.startswith("/work-campaign-schedule "):
         from xilon.work_campaign import schedule
         parts=command.split(maxsplit=4)
