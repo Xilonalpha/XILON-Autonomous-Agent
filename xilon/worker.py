@@ -219,6 +219,22 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-campaign-schedule "):
+        from xilon.work_campaign import schedule
+        parts=command.split(maxsplit=4)
+        if len(parts)!=5:
+            raise ValueError("Utilizare: /work-campaign-schedule PACHET PLATFORMA DATA_ISO TEXT")
+        return schedule(store,*parts[1:])
+    if command.startswith(("/work-campaign-approve ","/work-campaign-cancel ")):
+        from xilon.work_campaign import transition
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("ID campanie necesar")
+        return transition(store,parts[1],parts[0].rsplit("-",1)[1])
+    if command.strip()=="/work-campaigns":
+        from xilon.work_campaign import recent
+        return {"campaigns":recent(store)}
+
     if command.startswith("/work-marketing "):
         from xilon.work_marketing import draft
         parts=command.split()
@@ -967,6 +983,12 @@ def run_worker(database):
                     notify(store,"privacy-followup:"+event["incident"]+":"+event["package"],
                            {"chat_id":owner,"text":json.dumps(event,ensure_ascii=False)})
             run(store,"privacy_followup",privacy_cycle)
+            if os.getenv("XILON_WORK_CAMPAIGNS")=="1":
+                from xilon.work_campaign import tick as campaign_tick
+                def campaign_cycle():
+                    for event in campaign_tick(store):
+                        queue_result(store,owner,"campaign:"+event["id"],event)
+                run(store,"work_campaigns",campaign_cycle)
             if os.getenv("XILON_WORK_QUEUE")=="1":
                 from xilon.work_queue import tick as work_tick
                 from xilon.work_agent import run as work_run
