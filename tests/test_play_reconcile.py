@@ -24,3 +24,17 @@ class ReconcileTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             confirm_draft(self.store,"p")
         self.assertEqual(self.store.db.execute("SELECT state FROM publication_plans").fetchone()[0],"reconciliation_required")
+
+    @patch("xilon.play_reconcile.inspect_tracks")
+    def test_duplicate_track(self,inspect):
+        track={"track":"internal","releases":[{"status":"draft","versionCodes":["42"]}]}
+        inspect.return_value={"tracks":[track,track]}
+        with self.assertRaises(ValueError):
+            confirm_draft(self.store,"p")
+        self.assertEqual(self.store.db.execute("SELECT state FROM publication_plans").fetchone()[0],"reconciliation_required")
+
+    @patch("xilon.play_reconcile.inspect_tracks")
+    def test_shared_version(self,inspect):
+        inspect.return_value={"tracks":[{"track":"internal","releases":[{"status":"draft","versionCodes":["42","43"]}]}]}
+        with self.assertRaises(ValueError):
+            confirm_draft(self.store,"p")
