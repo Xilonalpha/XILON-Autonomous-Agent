@@ -62,3 +62,22 @@ def status(store,key):
     if not row:
         raise ValueError("Campanie absentă")
     return {"id":key,**json.loads(row[0]),"state":row[1],"published":True if row[1]=="published" else None if row[1] in ("publishing","reconciliation_required","creator_handoff") else False}
+
+
+def prepare(store,package,language,platform,when,project):
+    """Generate a campaign proposal; never approve or publish it."""
+    import os
+    from xilon.work_marketing import draft
+    if os.getenv("XILON_WORK_CAMPAIGNS")!="1":
+        raise ValueError("Campanii dezactivate")
+    package_allowed(package)
+    if platform not in LIMITS:
+        raise ValueError("Platformă nesuportată")
+    date=datetime.fromisoformat(when)
+    if date.utcoffset() is None or not time.time()<date.timestamp()<time.time()+366*86400:
+        raise ValueError("Data invalidă")
+    proposal=draft(package,language,platform,project)
+    if proposal.get("state")!="marketing_draft_unverified" or proposal.get("published") is not False:
+        raise ValueError("Propunere invalidă")
+    result=schedule(store,package,platform,when,proposal["text"])
+    return {**result,"features_verified":False,"claims_source":"existing_listing","publication_authorized":False}
