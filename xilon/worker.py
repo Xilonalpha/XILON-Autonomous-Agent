@@ -222,6 +222,10 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-repair-approve "):
+        from xilon.work_repair import approve
+        return approve(store,command.split(maxsplit=1)[1].strip(),play_project)
+
     if command.strip()=="/play-release-dashboard":
         from xilon.review_monitor import dashboard
         return dashboard(store)
