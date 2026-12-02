@@ -55,6 +55,17 @@ def tick(store):
             store.db.execute("INSERT INTO release_observations VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,due=excluded.due",(row["id"],payload,now+delay))
     return events
 
+def observation_health(observation,now):
+    if not observation:
+        return "not_observed"
+    if observation.get("observation_error"):
+        return "observation_failed"
+    observed=observation.get("observed_at")
+    if type(observed) not in (int,float) or observed>now or now-observed>7200:
+        return "stale"
+    return "recent"
+
+
 def dashboard(store):
     """Report persisted observations separately from live review decisions."""
     init(store)
@@ -69,6 +80,7 @@ def dashboard(store):
         result.append({"id":row["id"],"package":p["package"],"track":p["track"],
                        "version_code":p.get("version_code"),"local_state":row["state"],
                        "last_observation":observation or None,
+                       "observation_health":observation_health(observation,time.time()),
                        "next_check_at":row["due"],"review_approved":None,
                        "review_status_available":False})
     return {"releases":result,"scope":"latest_50_plans","live_check":False}
