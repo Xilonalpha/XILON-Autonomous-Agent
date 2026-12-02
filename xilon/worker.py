@@ -226,8 +226,8 @@ def route(command, store):
         from xilon.work_marketing_analysis import analyze
         return analyze(store,command.split(maxsplit=1)[1].strip())
     if command.startswith("/work-campaign-history "):
-        from xilon.work_social_metrics import history
-        return history(store,command.split(maxsplit=1)[1].strip())
+        from xilon.work_social_metrics import history as campaign_history
+        return campaign_history(store,command.split(maxsplit=1)[1].strip())
     if command.startswith("/work-repair-approve "):
         from xilon.work_repair import approve
         return approve(store,command.split(maxsplit=1)[1].strip(),play_project)
