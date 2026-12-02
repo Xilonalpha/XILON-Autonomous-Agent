@@ -219,6 +219,17 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith(("/work-repair-diagnose ","/work-repair-launch ")):
+        from xilon.remediation_router import diagnose, launch
+        parts=command.split(maxsplit=3)
+        if len(parts)<3:
+            raise ValueError("Utilizare: COMANDA INCIDENT PACHET [CONFIRMARE_JSON]")
+        if parts[0]=="/work-repair-diagnose":
+            if len(parts)!=3:
+                raise ValueError("Argumente suplimentare")
+            return diagnose(store,parts[1],parts[2],play_project)
+        return launch(store,parts[1],parts[2],play_project,json.loads(parts[3]) if len(parts)==4 else None)
+
     if command.startswith("/work-campaign-status "):
         from xilon.work_campaign import status
         parts=command.split()
