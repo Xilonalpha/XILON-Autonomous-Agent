@@ -219,6 +219,13 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-campaign-status "):
+        from xilon.work_campaign import status
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("ID campanie necesar")
+        return status(store,parts[1])
+
     if command.startswith("/work-tiktok-video "):
         from xilon.work_tiktok import attach
         parts=command.split()
@@ -956,9 +963,13 @@ def run_worker(database):
     store.recover()
     from xilon.work_queue import recover as recover_work
     recover_work(store)
+    from xilon.work_campaign import recover as recover_campaigns
+    interrupted_campaigns=recover_campaigns(store)
     from xilon.recovery import recover
     recovered=recover(store)
     owner = int(os.environ["TELEGRAM_CHAT_ID"])
+    if interrupted_campaigns:
+        queue_result(store,owner,"campaign-recovery:"+uuid.uuid4().hex,{"campaigns_requiring_reconciliation":interrupted_campaigns})
     if recovered:
         import uuid
         queue_result(store,owner,"recovery:"+uuid.uuid4().hex,{"reconciliation_required":recovered})
