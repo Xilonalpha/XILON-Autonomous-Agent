@@ -204,15 +204,18 @@ def natural_play_request(command, store):
             try:
                 from xilon.account_guard import remediation_plan
                 item={"incident":record["id"],"package":package,"plan":remediation_plan(store,record["id"])}
-                if repair and record["assessment"].get("sdk_requirement_candidates"):
-                    from xilon.gradle_repair import notice_plan
-                    item["sdk_plan"]=notice_plan(store,record["id"],package,play_project)
+                if repair:
+                    from xilon.remediation_router import diagnose
+                    item["diagnosis"]=diagnose(store,record["id"],package,play_project)
                 results.append(item)
             except Exception as exc:
                 results.append({"incident":record["id"],"package":package,"error":type(exc).__name__})
     if repair and os.getenv("XILON_NATURAL_REPAIR","0")=="1":
         from xilon.remediation_queue import launch_portfolio
-        queued=launch_portfolio(store,play_project,{r["id"] for r in scan["new_incidents"] if not r.get("evidence_partial",True)})
+        eligible={r["id"] for r in scan["new_incidents"] if not r.get("evidence_partial",True)}
+        if normalized in ("repara toate aplicatiile google play","repara toate aplicatiile din google play","repara toate aplicatiile din google play console"):
+            eligible.update(x["incident"] for x in results if x.get("diagnosis",{}).get("state")=="ready_for_owner_start")
+        queued=launch_portfolio(store,play_project,eligible)
         return {"scan":scan,"results":results,"remediation":queued,
                 "state":"repair_queue_processed","release_authorized":False}
     return {"scan":scan,"results":results,"repair_requested":repair,
