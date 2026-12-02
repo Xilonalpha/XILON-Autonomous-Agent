@@ -59,7 +59,10 @@ def launch_portfolio(store, project, incident_ids, package_filter=None):
                 start_results.append({**result,"state":"already_requested","previous":existing[0]})
                 continue
             with store.db:
-                store.db.execute("INSERT INTO portfolio_repair_requests VALUES(?,?,'starting')",(item["incident"],item["package"]))
+                claimed=store.db.execute("INSERT OR IGNORE INTO portfolio_repair_requests VALUES(?,?,'starting')",(item["incident"],item["package"])).rowcount
+            if claimed!=1:
+                start_results.append({**result,"state":"already_requested"})
+                continue
             flow=launch_candidate(store,item["incident"],item["package"],project)
             with store.db:
                 store.db.execute("UPDATE portfolio_repair_requests SET state=? WHERE incident=? AND package=?",(flow["id"],item["incident"],item["package"]))
@@ -116,6 +119,10 @@ def retry_correlated(store, project, incident, package):
     if len(eligible)!=1:
         raise ValueError("Remediere neeligibilă")
     with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        reserved=store.db.execute("SELECT COUNT(*) FROM rejection_retry_claims WHERE package=?",(package,)).fetchone()[0]
+        if reserved>=3:
+            raise ValueError("Limită rezervări remedieri atinsă")
         if store.db.execute("INSERT OR IGNORE INTO rejection_retry_claims VALUES(?,?,?)",(publication,incident,package)).rowcount!=1:
             raise ValueError("Versiunea are deja o încercare rezervată; verifică istoricul")
     return launch_portfolio(store,project,{incident},package_filter=package)
