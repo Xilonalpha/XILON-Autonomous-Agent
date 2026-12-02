@@ -31,6 +31,6 @@ class RemediationReleaseTests(unittest.TestCase):
             prepare_release(None,"id","internal")
         prepare.assert_not_called()
         flow["validation"]["sha256"]=sha
-        prepare.return_value={"id":"plan"}
+        prepare.return_value={"id":"plan","sha256":sha,"package":"com.example","track":"internal"}
         self.assertFalse(prepare_release(None,"id","internal")["publication_authorized"])
         prepare.assert_called_once_with(None,"com.example","a.aab","internal")
