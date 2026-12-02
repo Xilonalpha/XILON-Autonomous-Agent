@@ -20,7 +20,9 @@ def candidates(store,project):
                 workflow=target.get("workflow")
                 artifact=target.get("artifact")
                 item.update(repository=repo,workflow=workflow,artifact=artifact)
-                if not plan["tasks"] or any(t["category"] not in SUPPORTED or t["destination"]=="account_console" for t in plan["tasks"]):
+                if record.get("evidence_partial",True) or record.get("assessment",{}).get("scope")!="application" or record.get("packages")!=[package]:
+                    item["reason"]="incident_evidence_incomplete_or_ambiguous"
+                elif not plan["tasks"] or any(t["category"] not in SUPPORTED or t["destination"]=="account_console" for t in plan["tasks"]):
                     item["reason"]="manual_policy_review"
                 elif not isinstance(workflow,str) or repo+":"+workflow not in allowed or not isinstance(artifact,str) or not artifact or len(artifact)>200:
                     item["reason"]="target_not_configured"
