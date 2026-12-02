@@ -7,7 +7,16 @@ import time
 from contextlib import contextmanager
 
 def status():
-    return {"xvfb":bool(shutil.which("Xvfb")),"xauth":bool(shutil.which("xauth")),
+    browser_installed=False
+    playwright_available=False
+    try:
+        from playwright.sync_api import sync_playwright
+        playwright_available=True
+        with sync_playwright() as pw:
+            browser_installed=os.path.isfile(pw.chromium.executable_path) and os.access(pw.chromium.executable_path,os.X_OK)
+    except Exception:
+        pass
+    return {"playwright_available":playwright_available,"chromium_executable_present":browser_installed,"browser_launch_verified":False,"xvfb":bool(shutil.which("Xvfb")),"xauth":bool(shutil.which("xauth")),
             "display_configured":bool(os.getenv("DISPLAY")),
             "graphical_mode":os.getenv("XILON_WORK_GRAPHICAL")=="1",
             "remote_desktop":False}
