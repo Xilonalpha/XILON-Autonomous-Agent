@@ -2,6 +2,7 @@
 import json
 
 RULES={
+    "work_repair_plans":("starting",),
     "release_handoffs":("preparing","validating","submitting_draft"),
     "work_listings":("executing",),
     "lifecycle_campaigns":("preparing",),
