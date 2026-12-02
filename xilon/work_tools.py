@@ -16,7 +16,8 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"marketing_draft":"Draft promotional copy from existing listing; never publish",
+ACCOUNT_TOOLS={"campaign_prepare":"Generate and schedule a local campaign proposal pending owner approval",
+               "marketing_draft":"Draft promotional copy from existing listing; never publish",
                "campaign_status":"Inspect campaign status by id",
                "repair_prepare":"Prepare a local repair proposal for owner approval; never launch",
                "repair_diagnose":"Diagnose exact incident and package before owner-authorized repair",
@@ -34,6 +35,11 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
         raise ValueError("Instrumente cont dezactivate")
     if not isinstance(args,dict):
         raise ValueError("Argumente invalide")
+    if name=="campaign_prepare":
+        if set(args)!={"package","language","platform","when"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()):
+            raise ValueError("Argumente campanie invalide")
+        from xilon.work_campaign import prepare
+        return prepare(store,args["package"],args["language"],args["platform"],args["when"],project)
     if name=="marketing_draft":
         if set(args)!={"package","language","platform"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()):
             raise ValueError("Argumente marketing invalide")
