@@ -88,6 +88,10 @@ def correlate_rejections(store, project):
         if len(versions)!=1 or len(record.get("packages",[]))!=1:
             continue
         package=record["packages"][0]
+        try:
+            project(package)
+        except Exception:
+            continue
         matches=[key for key,p in plans if p["package"]==package and str(p.get("version_code"))==str(versions[0])]
         if len(matches)==1:
             result.append({"incident":record["id"],"package":package,"publication":matches[0],
