@@ -222,6 +222,9 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-campaign-history "):
+        from xilon.work_social_metrics import history
+        return history(store,command.split(maxsplit=1)[1].strip())
     if command.startswith("/work-repair-approve "):
         from xilon.work_repair import approve
         return approve(store,command.split(maxsplit=1)[1].strip(),play_project)
@@ -1053,6 +1056,9 @@ def run_worker(database):
                     for event in publish_campaigns(store):
                         queue_result(store,owner,"campaign-execution:"+event["id"]+":"+event["state"],event)
                 run(store,"work_campaign_execution",publish_campaign_cycle)
+            if os.getenv("XILON_WORK_METRICS_MONITOR")=="1":
+                from xilon.work_social_metrics import tick as metrics_tick
+                run(store,"work_metrics",lambda: metrics_tick(store))
             if os.getenv("XILON_WORK_QUEUE")=="1":
                 from xilon.work_queue import tick as work_tick
                 from xilon.work_agent import run as work_run
