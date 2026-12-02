@@ -16,7 +16,8 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"repair_diagnose":"Diagnose exact incident and package before owner-authorized repair",
+ACCOUNT_TOOLS={"repair_prepare":"Prepare a local repair proposal for owner approval; never launch",
+               "repair_diagnose":"Diagnose exact incident and package before owner-authorized repair",
                "repair_status":"Inspect a persistent remediation flow by id",
                "release_dashboard":"Inspect persisted release observations and monitoring errors",
                "recovery_status":"Inspect interrupted operations requiring reconciliation",
@@ -31,9 +32,12 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
         raise ValueError("Instrumente cont dezactivate")
     if not isinstance(args,dict):
         raise ValueError("Argumente invalide")
-    if name=="repair_diagnose":
+    if name in ("repair_diagnose","repair_prepare"):
         if set(args)!={"incident","package"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()):
             raise ValueError("Incident sau pachet invalid")
+        if name=="repair_prepare":
+            from xilon.work_repair import prepare
+            return prepare(store,args["incident"],args["package"],project)
         from xilon.remediation_router import diagnose
         return diagnose(store,args["incident"],args["package"],project)
     if name=="repair_status":
