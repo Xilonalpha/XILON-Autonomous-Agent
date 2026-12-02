@@ -21,4 +21,8 @@ def prepare_release(store,key,track):
         or not validation.get("version_code")):
         raise ValueError("Dovezi de validare incompatibile")
     plan=prepare(store,flow["package"],filename,track)
+    if plan.get("sha256")!=sha or plan.get("package")!=flow["package"] or plan.get("track")!=track:
+        from xilon.publisher import cancel
+        cancel(store,plan["id"])
+        raise ValueError("Plan incompatibil cu remedierea")
     return {"remediation":key,"publication_plan":plan,"publication_authorized":False,"policy_approval_verified":False}
