@@ -222,6 +222,9 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-campaign-analysis "):
+        from xilon.work_marketing_analysis import analyze
+        return analyze(store,command.split(maxsplit=1)[1].strip())
     if command.startswith("/work-campaign-history "):
         from xilon.work_social_metrics import history
         return history(store,command.split(maxsplit=1)[1].strip())
