@@ -47,3 +47,18 @@ def tick(store):
     with store.db:
         store.db.execute("UPDATE work_campaigns SET state='ready' WHERE state='approved' AND due<=?",(time.time(),))
     return [{"id":r[0],**json.loads(r[1]),"state":"ready","published":False} for r in store.db.execute("SELECT id,payload FROM work_campaigns WHERE state='ready' ORDER BY due LIMIT 20")]
+
+def recover(store):
+    """Call only under the exclusive worker lock at startup."""
+    init(store)
+    with store.db:
+        rows=store.db.execute("SELECT id FROM work_campaigns WHERE state='publishing'").fetchall()
+        store.db.execute("UPDATE work_campaigns SET state='reconciliation_required' WHERE state='publishing'")
+    return [r[0] for r in rows]
+
+def status(store,key):
+    init(store)
+    row=store.db.execute("SELECT payload,state FROM work_campaigns WHERE id=?",(key,)).fetchone()
+    if not row:
+        raise ValueError("Campanie absentă")
+    return {"id":key,**json.loads(row[0]),"state":row[1],"published":True if row[1]=="published" else None if row[1] in ("publishing","reconciliation_required","creator_handoff") else False}
