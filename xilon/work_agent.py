@@ -20,6 +20,9 @@ def run(goal, store=None, project=None, scan=None, list_incidents=None, prior_hi
         raise ValueError("XILON Work dezactivat")
     if not goal.strip() or len(goal)>2000:
         raise ValueError("Obiectiv invalid")
+    if os.getenv("XILON_WORK_PLAN")=="1":
+        from xilon.work_plan import orchestrate
+        return orchestrate(goal,store,project,scan,list_incidents,prior_history,checkpoint)
     hosts=set(os.getenv("XILON_WORK_HOSTS","").split(","))-{""}
     if not hosts:
         raise ValueError("Configurează domeniile autorizate")
