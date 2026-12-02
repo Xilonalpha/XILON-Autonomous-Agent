@@ -51,3 +51,29 @@ def browser_options():
                 except subprocess.TimeoutExpired:
                     proc.kill()
                     proc.wait()
+
+
+def smoke_test():
+    """Verify local browser interaction without network or account credentials."""
+    from playwright.sync_api import sync_playwright
+    with browser_options() as options, sync_playwright() as pw:
+        browser=pw.chromium.launch(timeout=15000,**options)
+        try:
+            context=browser.new_context(offline=True,service_workers="block")
+            try:
+                page=context.new_page()
+                page.set_default_timeout(5000)
+                page.set_content('<input aria-label="Test"><button onclick="document.title=document.querySelector(\'input\').value">OK</button>')
+                page.get_by_label("Test").fill("XILON")
+                page.get_by_role("button",name="OK").click()
+                if page.title()!="XILON":
+                    raise RuntimeError("Browser interaction verification failed")
+                return {"browser_launch_verified":True,"local_interaction_verified":True,"external_connections_verified":False}
+            finally:
+                context.close()
+        finally:
+            browser.close()
+
+if __name__=="__main__":
+    import json
+    print(json.dumps(smoke_test()))
