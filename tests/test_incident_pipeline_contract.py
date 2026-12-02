@@ -15,7 +15,7 @@ class IncidentPipelineContract(unittest.TestCase):
         repo="owner/repo"
         env={"XILON_WORKFLOWS":repo+":build.yml","XILON_REMEDIATION_TARGETS":json.dumps({package:{"workflow":"build.yml","artifact":"bundle"}})}
         for key,category,destination in (("test-app","privacy","privacy_audit"),("test-account","privacy","account_console")):
-            record={"id":key,"packages":[package],"assessment":{"matches":[{"category":category,"destination":destination}]}}
+            record={"id":key,"packages":[package],"evidence_partial":False,"assessment":{"scope":"application" if key=="test-app" else "account","matches":[{"category":category,"destination":destination}]}}
             with store.db:
                 store.db.execute("INSERT INTO play_incidents VALUES (?,?,?)",(key,json.dumps(record),1))
         with patch.dict("os.environ",env):
