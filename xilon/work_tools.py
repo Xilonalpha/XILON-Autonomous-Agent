@@ -16,7 +16,9 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"repair_candidates":"Inspect configured remediation candidates and blockers",
+ACCOUNT_TOOLS={"release_dashboard":"Inspect persisted release observations and monitoring errors",
+               "recovery_status":"Inspect interrupted operations requiring reconciliation",
+               "repair_candidates":"Inspect configured remediation candidates and blockers",
                "play_incidents":"List stored policy incident categories and packages",
                "play_scan":"Refresh policy leads from Gmail without changing Google Play",
                "repository_check":"Check authorized repository for a package"}
@@ -27,6 +29,14 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
         raise ValueError("Instrumente cont dezactivate")
     if not isinstance(args,dict):
         raise ValueError("Argumente invalide")
+    if name in ("release_dashboard","recovery_status"):
+        if args:
+            raise ValueError("Argumente neașteptate")
+        if name=="release_dashboard":
+            from xilon.review_monitor import dashboard
+            return dashboard(store)
+        from xilon.recovery import report
+        return report(store)
     if name=="repair_candidates":
         if args:
             raise ValueError("Argumente neașteptate")
