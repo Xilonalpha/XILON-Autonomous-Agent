@@ -12,6 +12,9 @@ def publish(store,key):
         raise ValueError("Campanie indisponibilă")
     p=json.loads(row[0])
     package_allowed(p["package"])
+    if p["platform"]=="reddit":
+        from xilon.work_reddit import publish as publish_reddit
+        return publish_reddit(store,key,p)
     if p["platform"]=="x":
         return publish_x(store,key,p)
     if os.getenv("XILON_WORK_FACEBOOK_WRITE")!="1":
