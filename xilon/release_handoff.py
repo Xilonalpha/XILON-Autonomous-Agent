@@ -21,6 +21,27 @@ def inspect(store,key):
     result["publication_authorized"]=False
     return result
 
+def verify_link(store,key,publication,track):
+    from xilon.remediation_flow import status as flow_status
+    from xilon.release_gate import check
+    flow=flow_status(store,key)
+    artifact=flow.get("artifact",{})
+    validation=flow.get("validation",{})
+    sha=artifact.get("sha256")
+    if (flow["state"]!="validated" or not sha or publication.get("sha256")!=sha
+        or publication.get("package")!=flow["package"] or publication.get("track")!=track
+        or publication.get("filename")!=artifact.get("filename")
+        or validation.get("sha256")!=sha or validation.get("pipeline")!=flow.get("pipeline")
+        or validation.get("signature_verified") is not True
+        or validation.get("state")!="temporary_edit_validated"
+        or not validation.get("version_code")
+        or str(publication.get("version_code"))!=str(validation["version_code"])):
+        raise ValueError("Legătură remediere-publicare incompatibilă")
+    evidence=check(store,flow["package"],artifact["filename"])
+    if evidence.get("sha256")!=sha or evidence.get("pipeline")!=flow["pipeline"]:
+        raise ValueError("Proveniență schimbată")
+
+
 def validate_draft(store,key,track):
     init(store)
     init_publication_plans(store)
@@ -39,6 +60,7 @@ def validate_draft(store,key,track):
         with store.db:
             store.db.execute("UPDATE release_handoffs SET plan=?,state='validating',updated=? WHERE remediation=?",(plan,time.time(),key))
         validated=execute(store,plan,submit=False)
+        verify_link(store,key,status(store,plan),track)
         if validated["state"]!="validated":
             raise ValueError("Validare incompletă")
         with store.db:
@@ -63,6 +85,7 @@ def reconcile_validated(store,key):
         or publication["filename"]!=flow["artifact"]["filename"]
         or publication["track"]!=result["track"]):
         raise ValueError("Dovezi incompatibile")
+    verify_link(store,key,publication,result["track"])
     with store.db:
         if store.db.execute("UPDATE release_handoffs SET state='validated',updated=? WHERE remediation=? AND state='reconciliation_required' AND plan=?",(time.time(),key,result["plan"])).rowcount!=1:
             raise ValueError("Stare schimbată")
@@ -121,6 +144,7 @@ def auto_submit_draft(store):
             if store.db.execute("UPDATE release_handoffs SET state='submitting_draft',updated=? WHERE remediation=? AND state='validated'",(time.time(),row["remediation"])).rowcount!=1:
                 continue
         try:
+            verify_link(store,row["remediation"],p,p["track"])
             result=execute(store,row["plan"],submit=True)
             if result["state"]!="draft_submitted":
                 raise ValueError("Draft neconfirmat")
