@@ -222,6 +222,10 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.strip()=="/play-release-dashboard":
+        from xilon.review_monitor import dashboard
+        return dashboard(store)
+
     if command.startswith(("/work-repair-diagnose ","/work-repair-launch ")):
         from xilon.remediation_router import diagnose, launch
         parts=command.split(maxsplit=3)
