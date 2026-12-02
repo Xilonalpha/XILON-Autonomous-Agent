@@ -32,3 +32,17 @@ class WorkPlanTests(unittest.TestCase):
         self.assertEqual(result["state"],"observations_collected")
         self.assertEqual(len(events),2)
         self.assertFalse(result["publication_authorized"])
+
+    def test_remediation_arguments(self):
+        item=step("a","repair_diagnose")
+        with self.assertRaises(ValueError):
+            validate([item])
+        item["args"]={"incident":"notice","package":"example.app"}
+        self.assertEqual(validate([item]),[item])
+    def test_remediation_status_arguments(self):
+        item=step("a","repair_status")
+        item["args"]={"id":"a"*32}
+        self.assertEqual(validate([item]),[item])
+        item["args"]["extra"]="unexpected"
+        with self.assertRaises(ValueError):
+            validate([item])
