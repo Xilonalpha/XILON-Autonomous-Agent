@@ -14,7 +14,9 @@ def launch(store,incident,package,project):
 
 def prepare(store,incident,package,project):
     """Persist an exact repair proposal, never launch from model output."""
-    import json,time,uuid
+    import time,uuid
+    if os.getenv("XILON_WORK_REPAIR")!="1":
+        raise ValueError("Remedierea Work dezactivată")
     from xilon.remediation_router import diagnose
     decision=diagnose(store,incident,package,project)
     if decision["executor"]!="policy" or decision["state"]!="ready_for_owner_start":
@@ -22,7 +24,12 @@ def prepare(store,incident,package,project):
     key=uuid.uuid4().hex
     init(store)
     with store.db:
-        store.db.execute("INSERT INTO work_repair_plans VALUES(?,?,?,'pending',?)",(key,incident,package,time.time()))
+        store.db.execute("BEGIN IMMEDIATE")
+        existing=store.db.execute("SELECT id FROM work_repair_plans WHERE incident=? AND package=? AND state='pending' AND created>=? ORDER BY created DESC LIMIT 1",(incident,package,time.time()-86400)).fetchone()
+        if existing:
+            key=existing[0]
+        else:
+            store.db.execute("INSERT INTO work_repair_plans VALUES(?,?,?,'pending',?)",(key,incident,package,time.time()))
     return {"id":key,"incident":incident,"package":package,"state":"pending_owner_approval","publication_authorized":False}
 
 def init(store):
