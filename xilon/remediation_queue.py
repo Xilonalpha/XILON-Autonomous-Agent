@@ -102,9 +102,18 @@ def retry_correlated(store, project, incident, package):
     if len(matches)!=1:
         raise ValueError("Corelare absentă sau ambiguă")
     init_history(store)
+    publication=matches[0]["publication"]
+    store.db.execute("CREATE TABLE IF NOT EXISTS rejection_retry_claims (publication TEXT PRIMARY KEY, incident TEXT NOT NULL, package TEXT NOT NULL)")
+    store.db.commit()
     count=store.db.execute("SELECT COUNT(*) FROM portfolio_repair_requests WHERE package=?",(package,)).fetchone()[0]
     if count>=3:
         raise ValueError("Limită de remedieri atinsă; necesită verificare")
+    eligible=[x for x in candidates(store,project)["candidates"] if x["incident"]==incident and x["package"]==package and x["state"]=="ready_for_owner_start"]
+    if len(eligible)!=1:
+        raise ValueError("Remediere neeligibilă")
+    with store.db:
+        if store.db.execute("INSERT OR IGNORE INTO rejection_retry_claims VALUES(?,?,?)",(publication,incident,package)).rowcount!=1:
+            raise ValueError("Versiunea are deja o încercare rezervată; verifică istoricul")
     return launch_portfolio(store,project,{incident},package_filter=package)
 
 
