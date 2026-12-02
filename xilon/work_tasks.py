@@ -27,17 +27,17 @@ def run_task(store,goal,runner,resume=None):
         raise ValueError("Obiectiv invalid")
     key=uuid.uuid4().hex
     history=[]
-    if resume:
-        row=store.db.execute("SELECT goal,state,history,updated FROM work_tasks WHERE id=?",(resume,)).fetchone()
-        if not row or not (row[1] in ("interrupted","step_limit") or (row[1]=="running" and time.time()-row[3]>1800)):
-            raise ValueError("Sarcina nu poate fi reluată")
-        goal=row[0]
-        history=json.loads(row[2])
-        with store.db:
-            claimed=store.db.execute("UPDATE work_tasks SET state=\x27resumed\x27,updated=? WHERE id=? AND state=? AND updated=?",(time.time(),resume,row[1],row[3]))
+    with store.db:
+        store.db.execute("BEGIN IMMEDIATE")
+        if resume:
+            row=store.db.execute("SELECT goal,state,history,updated FROM work_tasks WHERE id=?",(resume,)).fetchone()
+            if not row or row[1] not in ("interrupted","step_limit"):
+                raise ValueError("Sarcina nu poate fi reluată")
+            goal=row[0]
+            history=json.loads(row[2])
+            claimed=store.db.execute("UPDATE work_tasks SET state='resumed',updated=? WHERE id=? AND state=? AND updated=?",(time.time(),resume,row[1],row[3]))
             if claimed.rowcount!=1:
                 raise ValueError("Sarcina a fost deja preluată")
-    with store.db:
         store.db.execute("INSERT INTO work_tasks VALUES(?,?,'running',?,?)",(key,goal,json.dumps(history),time.time()))
     try:
         result=runner(goal,history,lambda h:checkpoint(store,key,h))
