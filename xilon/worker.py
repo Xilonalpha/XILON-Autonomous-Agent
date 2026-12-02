@@ -1048,6 +1048,11 @@ def run_worker(database):
                     for event in campaign_tick(store):
                         queue_result(store,owner,"campaign:"+event["id"],event)
                 run(store,"work_campaigns",campaign_cycle)
+                from xilon.work_campaign_executor import tick as publish_campaigns
+                def publish_campaign_cycle():
+                    for event in publish_campaigns(store):
+                        queue_result(store,owner,"campaign-execution:"+event["id"]+":"+event["state"],event)
+                run(store,"work_campaign_execution",publish_campaign_cycle)
             if os.getenv("XILON_WORK_QUEUE")=="1":
                 from xilon.work_queue import tick as work_tick
                 from xilon.work_agent import run as work_run
