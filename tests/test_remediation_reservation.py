@@ -9,7 +9,7 @@ class RemediationReservation(unittest.TestCase):
         self.addCleanup(store.db.close)
         package="com.example.app"
         repo="owner/repo"
-        with patch.dict("os.environ",{"XILON_WORKFLOWS":repo+":build.yml"}), patch.object(flow,"remediation_plan",return_value={"packages":[package],"tasks":[{"destination":"source"}]}):
+        with patch.dict("os.environ",{"XILON_WORKFLOWS":repo+":build.yml"}), patch.object(flow,"records",return_value=[{"id":i,"packages":[package],"evidence_partial":False,"assessment":{"scope":"application"}} for i in ("first","second")]), patch.object(flow,"remediation_plan",return_value={"packages":[package],"tasks":[{"destination":"source","category":"privacy"}]}):
             flow.start(store,"first",package,"build.yml","bundle",lambda _:repo)
             with self.assertRaises(ValueError):
                 flow.start(store,"second",package,"build.yml","bundle",lambda _:repo)
