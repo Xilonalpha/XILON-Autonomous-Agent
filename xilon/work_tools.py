@@ -16,7 +16,8 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"campaign_adapt":"Propose two unverified promotional variants based on observed trends",
+ACCOUNT_TOOLS={"release_readiness":"Check exact validated remediation artifact and draft readiness",
+               "campaign_adapt":"Propose two unverified promotional variants based on observed trends",
                "campaign_analysis":"Analyze observed campaign trends without attribution claims",
                "campaign_prepare":"Generate and schedule a local campaign proposal pending owner approval",
                "marketing_draft":"Draft promotional copy from existing listing; never publish",
@@ -72,6 +73,11 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
             return prepare(store,args["incident"],args["package"],project)
         from xilon.remediation_router import diagnose
         return diagnose(store,args["incident"],args["package"],project)
+    if name=="release_readiness":
+        if set(args)!={"id"} or not isinstance(args["id"],str) or len(args["id"])!=32:
+            raise ValueError("Identificator invalid")
+        from xilon.work_release_readiness import inspect
+        return inspect(store,args["id"],project)
     if name=="repair_status":
         if set(args)!={"id"} or not isinstance(args["id"],str) or len(args["id"])!=32:
             raise ValueError("Identificator invalid")
