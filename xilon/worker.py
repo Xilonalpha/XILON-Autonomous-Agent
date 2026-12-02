@@ -309,7 +309,6 @@ def route(command, store):
 
     if command.startswith("/work-listing-plan "):
         from xilon.work_listing import prepare
-        import json
         parts=command.split(maxsplit=3)
         if len(parts)!=4:
             raise ValueError("Utilizare: /work-listing-plan PACHET LIMBA JSON")
