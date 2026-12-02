@@ -16,7 +16,9 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"repair_prepare":"Prepare a local repair proposal for owner approval; never launch",
+ACCOUNT_TOOLS={"marketing_draft":"Draft promotional copy from existing listing; never publish",
+               "campaign_status":"Inspect campaign status by id",
+               "repair_prepare":"Prepare a local repair proposal for owner approval; never launch",
                "repair_diagnose":"Diagnose exact incident and package before owner-authorized repair",
                "repair_status":"Inspect a persistent remediation flow by id",
                "release_dashboard":"Inspect persisted release observations and monitoring errors",
@@ -32,6 +34,18 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
         raise ValueError("Instrumente cont dezactivate")
     if not isinstance(args,dict):
         raise ValueError("Argumente invalide")
+    if name=="marketing_draft":
+        if set(args)!={"package","language","platform"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()):
+            raise ValueError("Argumente marketing invalide")
+        from xilon.work_marketing import draft
+        return draft(args["package"],args["language"],args["platform"],project)
+    if name=="campaign_status":
+        if set(args)!={"id"} or not isinstance(args["id"],str) or len(args["id"])!=32:
+            raise ValueError("Identificator invalid")
+        from xilon.work_campaign import status
+        result=status(store,args["id"])
+        project(result["package"])
+        return {k:result[k] for k in ("id","state","package","platform","published","scheduled_at") if k in result}
     if name in ("repair_diagnose","repair_prepare"):
         if set(args)!={"incident","package"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()):
             raise ValueError("Incident sau pachet invalid")
