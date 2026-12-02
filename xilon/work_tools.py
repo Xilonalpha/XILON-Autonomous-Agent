@@ -16,7 +16,8 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"campaign_analysis":"Analyze observed campaign trends without attribution claims",
+ACCOUNT_TOOLS={"campaign_adapt":"Propose two unverified promotional variants based on observed trends",
+               "campaign_analysis":"Analyze observed campaign trends without attribution claims",
                "campaign_prepare":"Generate and schedule a local campaign proposal pending owner approval",
                "marketing_draft":"Draft promotional copy from existing listing; never publish",
                "campaign_status":"Inspect campaign status by id",
@@ -46,6 +47,11 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
             raise ValueError("Argumente marketing invalide")
         from xilon.work_marketing import draft
         return draft(args["package"],args["language"],args["platform"],project)
+    if name=="campaign_adapt":
+        if set(args)!={"id","language"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()) or len(args["id"])!=32:
+            raise ValueError("Argumente invalide")
+        from xilon.work_marketing_adaptive import propose
+        return propose(store,args["id"],args["language"],project)
     if name=="campaign_analysis":
         if set(args)!={"id"} or not isinstance(args["id"],str) or len(args["id"])!=32:
             raise ValueError("Identificator invalid")
