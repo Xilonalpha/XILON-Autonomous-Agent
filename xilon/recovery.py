@@ -2,7 +2,8 @@
 import json
 
 RULES={
-    "release_handoffs":("preparing","validating"),
+    "release_handoffs":("preparing","validating","submitting_draft"),
+    "work_listings":("executing",),
     "lifecycle_campaigns":("preparing",),
     "media_uploads":("executing",),
     "remediation_flows":("launching","downloading","validating"),
