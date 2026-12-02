@@ -45,3 +45,49 @@ def collect(store,key):
         store.db.execute("CREATE TABLE IF NOT EXISTS work_social_metrics (campaign TEXT, observed REAL, payload TEXT)")
         store.db.execute("INSERT INTO work_social_metrics VALUES(?,?,?)",(key,result["observed_at"],json.dumps(result)))
     return result
+
+
+def monitor_init(store):
+    init(store)
+    with store.db:
+        store.db.execute("CREATE TABLE IF NOT EXISTS work_social_metrics (campaign TEXT, observed REAL, payload TEXT)")
+        store.db.execute("CREATE INDEX IF NOT EXISTS work_metrics_history ON work_social_metrics(campaign,observed)")
+        store.db.execute("CREATE TABLE IF NOT EXISTS work_metrics_poll (campaign TEXT PRIMARY KEY, due REAL NOT NULL, error TEXT)")
+
+def tick(store):
+    if os.getenv("XILON_WORK_METRICS_MONITOR")!="1":
+        return []
+    monitor_init(store)
+    now=time.time()
+    rows=store.db.execute("SELECT c.id,c.payload FROM work_campaigns c LEFT JOIN work_metrics_poll p ON p.campaign=c.id WHERE c.state='published' AND (p.due IS NULL OR p.due<=?) ORDER BY COALESCE(p.due,0),c.id",(now,)).fetchall()
+    for key,raw in rows:
+        p=json.loads(raw)
+        if p.get("platform") not in ("facebook","x"):
+            continue
+        try:
+            result=collect(store,key)
+            error=None
+            due=now+21600
+        except Exception as exc:
+            error=type(exc).__name__
+            due=now+3600
+            result={"id":key,"state":"metrics_unavailable","error":error,"metrics":None}
+        with store.db:
+            store.db.execute("INSERT INTO work_metrics_poll VALUES(?,?,?) ON CONFLICT(campaign) DO UPDATE SET due=excluded.due,error=excluded.error",(key,due,error))
+        return [result]
+    return []
+
+def history(store,key):
+    monitor_init(store)
+    row=store.db.execute("SELECT payload FROM work_campaigns WHERE id=?",(key,)).fetchone()
+    if not row:
+        raise ValueError("Campanie absentă")
+    p=json.loads(row[0])
+    package_allowed(p["package"])
+    samples=[json.loads(r[0]) for r in store.db.execute("SELECT payload FROM work_social_metrics WHERE campaign=? ORDER BY observed DESC LIMIT 30",(key,))]
+    poll=store.db.execute("SELECT due,error FROM work_metrics_poll WHERE campaign=?",(key,)).fetchone()
+    delta={}
+    if len(samples)>=2 and samples[0]["remote_id"]==samples[1]["remote_id"]:
+        a,b=samples[0]["metrics"],samples[1]["metrics"]
+        delta={k:a[k]-b[k] for k in a.keys()&b.keys()}
+    return {"id":key,"package":p["package"],"samples":samples,"delta":delta,"next_check":poll[0] if poll else None,"last_error":poll[1] if poll else None,"partial":True}
