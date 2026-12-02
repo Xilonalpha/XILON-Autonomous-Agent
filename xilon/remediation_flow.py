@@ -2,7 +2,7 @@ import json
 import time
 import uuid
 import os
-from xilon.account_guard import remediation_plan
+from xilon.account_guard import remediation_plan, records
 from xilon.policy_repair import draft
 from xilon.pipeline import launch, inspect
 from xilon.retry_controller import enable
@@ -15,11 +15,17 @@ def init(store):
     store.db.commit()
 
 def start(store,incident,package,workflow,artifact_name,project):
+    record=next((r for r in records(store) if r["id"]==incident),None)
+    if not record or record.get("evidence_partial",True) or record.get("assessment",{}).get("scope")!="application" or record.get("packages")!=[package]:
+        raise ValueError("Dovezi incomplete sau asociere ambiguă")
     plan=remediation_plan(store,incident)
     if package not in plan["packages"] or not plan["tasks"]:
         raise ValueError("Incident neasociat")
     if any(t["destination"]=="account_console" for t in plan["tasks"]):
         raise ValueError("Obligație juridică; necesită titular")
+    from xilon.remediation_queue import SUPPORTED
+    if any(t["category"] not in SUPPORTED for t in plan["tasks"]):
+        raise ValueError("Categorie fără executor de remediere")
     repo=project(package)
     if repo+":"+workflow not in os.getenv("XILON_WORKFLOWS","").split(","):
         raise ValueError("Workflow neautorizat")
