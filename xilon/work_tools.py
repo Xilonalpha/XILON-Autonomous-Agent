@@ -16,7 +16,9 @@ def dispatch(name):
         return status()
     return execute(name)
 
-ACCOUNT_TOOLS={"release_dashboard":"Inspect persisted release observations and monitoring errors",
+ACCOUNT_TOOLS={"repair_diagnose":"Diagnose exact incident and package before owner-authorized repair",
+               "repair_status":"Inspect a persistent remediation flow by id",
+               "release_dashboard":"Inspect persisted release observations and monitoring errors",
                "recovery_status":"Inspect interrupted operations requiring reconciliation",
                "repair_candidates":"Inspect configured remediation candidates and blockers",
                "play_incidents":"List stored policy incident categories and packages",
@@ -29,6 +31,18 @@ def account_dispatch(name,args,store,project,scan,list_incidents):
         raise ValueError("Instrumente cont dezactivate")
     if not isinstance(args,dict):
         raise ValueError("Argumente invalide")
+    if name=="repair_diagnose":
+        if set(args)!={"incident","package"} or any(not isinstance(v,str) or not v or len(v)>200 for v in args.values()):
+            raise ValueError("Incident sau pachet invalid")
+        from xilon.remediation_router import diagnose
+        return diagnose(store,args["incident"],args["package"],project)
+    if name=="repair_status":
+        if set(args)!={"id"} or not isinstance(args["id"],str) or len(args["id"])!=32:
+            raise ValueError("Identificator invalid")
+        from xilon.remediation_flow import status
+        result=status(store,args["id"])
+        project(result["package"])
+        return {k:result[k] for k in ("id","state","package","incident","publication_authorized") if k in result}
     if name in ("release_dashboard","recovery_status"):
         if args:
             raise ValueError("Argumente neașteptate")
