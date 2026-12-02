@@ -10,10 +10,13 @@ def observe(store,key):
         raise ValueError("Plan absent")
     p=json.loads(row[0])
     tracks=inspect_tracks(p["package"])["tracks"]
-    track=next((t for t in tracks if t.get("track")==p["track"]),None)
+    matching_tracks=[t for t in tracks if t.get("track")==p["track"]]
+    if len(matching_tracks)>1:
+        raise ValueError("Canal ambiguu")
+    track=matching_tracks[0] if matching_tracks else None
     version=p.get("version_code")
     matches=[r for r in (track or {}).get("releases",[]) if version is not None and str(version) in [str(v) for v in r.get("versionCodes",[])]]
-    return {"id":key,"local_state":row[1],"track":p["track"],"version_code":version,
+    return {"id":key,"local_state":row[1],"package":p["package"],"track":p["track"],"version_code":version,
             "matching_releases":matches,"remote_version_observed":bool(matches),
             "review_approved":None,"automatic_retry":False}
 
@@ -31,7 +34,8 @@ def confirm_draft(store,key):
         if not row:
             raise ValueError("Stare modificată")
         payload=json.loads(row[0])
-        if str(payload.get("version_code"))!=str(result["version_code"]):
+        if (payload.get("package")!=result["package"] or payload.get("track")!=result["track"]
+            or str(payload.get("version_code"))!=str(result["version_code"])):
             raise ValueError("Versiune modificată")
         payload["reconciliation_evidence"]=result
         store.db.execute("UPDATE publication_plans SET state='draft_submitted',payload=? WHERE id=? AND state='reconciliation_required'",(json.dumps(payload),key))
