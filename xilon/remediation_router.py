@@ -1,6 +1,8 @@
 from xilon.account_guard import records, remediation_plan
 from xilon.remediation_queue import SUPPORTED, launch_candidate, candidates
-from xilon.gradle_repair import notice_plan, confirm_notice_repair
+from xilon.gradle_repair import notice_plan
+import os
+import json
 
 def diagnose(store,incident,package,project):
     record=next((r for r in records(store) if r["id"]==incident),None)
@@ -28,5 +30,9 @@ def launch(store,incident,package,project,confirmation=None):
         p=decision["proposal"]
         if confirmation.get("head")!=p["head"] or confirmation.get("kind")!=p["kind"] or confirmation.get("version")!=p["new"]:
             raise ValueError("Confirmare expirată sau diferită")
-        return confirm_notice_repair(store,incident,package,project,p["kind"],p["new"],confirmation["workflow"])
+        from xilon.remediation_flow import start
+        target=json.loads(os.getenv("XILON_REMEDIATION_TARGETS","{}")).get(package,{})
+        if confirmation.get("workflow")!=target.get("workflow") or not target.get("artifact"):
+            raise ValueError("Țintă CI/AAB neconfigurată sau diferită")
+        return start(store,incident,package,target["workflow"],target["artifact"],project,gradle_confirmation=confirmation)
     return decision
