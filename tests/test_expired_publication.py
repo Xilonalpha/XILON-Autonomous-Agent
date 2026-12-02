@@ -25,6 +25,7 @@ class ExpiredPublicationTests(unittest.TestCase):
         with self.store.db:
             self.store.db.execute("INSERT INTO publication_plans VALUES('old','{}','cancelled')")
             self.store.db.execute("INSERT INTO release_handoffs VALUES('flow','internal','old','validated',0)")
-        with patch("xilon.release_handoff.prepare_release",return_value={"publication_plan":{"id":"new"}}), patch("xilon.release_handoff.execute",return_value={"state":"validated"}), patch("xilon.release_handoff.inspect",return_value={"state":"validated"}):
+        with patch("xilon.release_handoff.prepare_release",return_value={"publication_plan":{"id":"new"}}), patch("xilon.release_handoff.execute",return_value={"state":"validated"}), patch("xilon.release_handoff.inspect",return_value={"state":"validated"}), patch("xilon.release_handoff.status",return_value={"id":"new","state":"validated"}), patch("xilon.release_handoff.verify_link") as verify_link:
             validate_draft(self.store,"flow","internal")
+            verify_link.assert_called_once_with(self.store,"flow",{"id":"new","state":"validated"},"internal")
         self.assertEqual(self.store.db.execute("SELECT plan FROM release_handoffs WHERE remediation='flow'").fetchone()[0],"new")
