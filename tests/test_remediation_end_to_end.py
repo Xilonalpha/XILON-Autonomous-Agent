@@ -9,7 +9,7 @@ class RemediationEndToEnd(unittest.TestCase):
         self.addCleanup(store.db.close)
         package="com.example.app"
         repo="owner/repo"
-        with patch.dict("os.environ",{"XILON_WORKFLOWS":repo+":build.yml"}), patch.object(flow,"remediation_plan",return_value={"packages":[package],"tasks":[{"destination":"source"}]}):
+        with patch.dict("os.environ",{"XILON_WORKFLOWS":repo+":build.yml"}), patch.object(flow,"records",return_value=[{"id":i,"packages":[package],"evidence_partial":False,"assessment":{"scope":"application"}} for i in ("incident",)]), patch.object(flow,"remediation_plan",return_value={"packages":[package],"tasks":[{"destination":"source","category":"privacy"}]}):
             key=flow.start(store,"incident",package,"build.yml","bundle",lambda _:repo)["id"]
         with patch.object(flow,"draft",return_value={"repository":repo}), patch.object(flow,"launch") as launch, patch.object(flow,"enable"):
             flow.tick(store,None)
