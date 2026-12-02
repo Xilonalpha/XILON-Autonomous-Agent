@@ -219,6 +219,19 @@ def natural_play_request(command, store):
             "state":"plans_only","repository_writes":False,"release_authorized":False}
 
 def route(command, store):
+    if command.startswith("/work-tiktok-video "):
+        from xilon.work_tiktok import attach
+        parts=command.split()
+        if len(parts)!=3:
+            raise ValueError("Utilizare: /work-tiktok-video ID URL")
+        return attach(store,parts[1],parts[2])
+    if command.startswith("/work-tiktok-status "):
+        from xilon.work_tiktok import status
+        parts=command.split()
+        if len(parts)!=2:
+            raise ValueError("ID campanie necesar")
+        return status(store,parts[1])
+
     if command.startswith("/work-campaign-metrics "):
         from xilon.work_social_metrics import collect
         parts=command.split()
